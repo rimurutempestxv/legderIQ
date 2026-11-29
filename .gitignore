@@ -9,3 +9,5 @@ dist/
 *.log
 coverage/
 prisma/migrations/*_tmp/
+
+.vercel
