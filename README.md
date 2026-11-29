@@ -79,4 +79,17 @@ npm run -w @crypto-intel/api verify:telegraph-live
 
 * [Technical Discovery (Telegraph, Schemas & Dreelio Audit)](docs/TELEGRAPH_DISCOVERY.md)
 * [System Architecture & Diagrams](docs/ARCHITECTURE.md)
+* [Fastify REST & SSE API Reference](docs/API_REFERENCE.md)
+* [Reviewer & Reproducible Demonstration Guide](docs/REVIEWER_GUIDE.md)
 * [Project Progress & Integration Status](docs/PROGRESS.md)
+
+## Docker & Cloud Deployment
+
+```bash
+# Full local stack (PostgreSQL 16 + Prisma push/seed + Fastify API + Next.js Web)
+cp .env.example .env
+docker compose up --build
+```
+
+* **Frontend (Vercel):** Pre-configured via `vercel.json` (`NEXT_PUBLIC_API_URL` pointing to deployed API).
+* **Backend + PostgreSQL:** Multi-stage `apps/api/Dockerfile` + `packages/db/prisma/schema.prisma` ready for Render, Railway, or Fly.io with managed PostgreSQL.

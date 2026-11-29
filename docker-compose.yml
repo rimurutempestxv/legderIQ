@@ -1,0 +1,80 @@
+# =============================================================================
+# VeriLedger — Local & Reviewer Full-Stack Docker Compose
+# Services: PostgreSQL 16 + Prisma Migrate/Seed + Fastify API + Next.js Web App
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: veriledger-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-crypto_intel}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-crypto_intel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: veriledger-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-4000}:4000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      API_PORT: 4000
+      API_HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-crypto_intel}?schema=public
+      DEMO_BYPASS_AUTH: ${DEMO_BYPASS_AUTH:-true}
+      JWT_SECRET: ${JWT_SECRET:-reviewer-demo-secret-change-in-production}
+      TELEGRAPH_SETTLEMENT_CHAIN_ID: 11155111
+      SEPOLIA_RPC_URL: ${SEPOLIA_RPC_URL:-https://ethereum-sepolia-rpc.publicnode.com}
+      TELEGRAPH_DIAMOND_ADDRESS: ${TELEGRAPH_DIAMOND_ADDRESS:-0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b}
+      MAINNET_RPC_URL: ${MAINNET_RPC_URL:-https://ethereum-rpc.publicnode.com}
+      ARBITRUM_RPC_URL: ${ARBITRUM_RPC_URL:-https://arbitrum-one-rpc.publicnode.com}
+      POLYGON_RPC_URL: ${POLYGON_RPC_URL:-https://polygon-bor-rpc.publicnode.com}
+      TELEGRAPH_NODE_URL: ${TELEGRAPH_NODE_URL:-https://devnode.telegraphprotocol.com}
+      TELEGRAPH_API_URL: ${TELEGRAPH_API_URL:-https://backend.telegraphprotocol.com}
+      TELEGRAPH_AUTH_MODE: ${TELEGRAPH_AUTH_MODE:-sepolia_escrow}
+      TELEGRAPH_PRIVATE_KEY: ${TELEGRAPH_PRIVATE_KEY:-}
+      TELEGRAPH_API_KEY: ${TELEGRAPH_API_KEY:-}
+      TELEGRAPH_MAX_BUDGET_UUSDC: ${TELEGRAPH_MAX_BUDGET_UUSDC:-100000}
+      MAX_JOB_BUDGET_USD: ${MAX_JOB_BUDGET_USD:-0.50}
+      MAX_DAILY_BUDGET_USD: ${MAX_DAILY_BUDGET_USD:-5.00}
+      MAX_TELEGRAPH_CALLS_PER_JOB: ${MAX_TELEGRAPH_CALLS_PER_JOB:-6}
+      TELEGRAPH_DRY_RUN: ${TELEGRAPH_DRY_RUN:-false}
+    command: >
+      sh -c "npx prisma db push --schema=packages/db/prisma/schema.prisma --skip-generate &&
+             npm run db:seed &&
+             npx tsx apps/api/src/server.ts"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+    container_name: veriledger-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+
+volumes:
+  postgres_data:
