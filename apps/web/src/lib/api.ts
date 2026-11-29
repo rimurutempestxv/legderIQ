@@ -2,8 +2,10 @@
 // Typed REST & SSE Client for Fastify Backend API
 // =============================================================================
 
+// Uses explicit NEXT_PUBLIC_API_URL when pointing at a standalone Fastify backend,
+// or relative same-origin "/api/v1/..." natively hosted by Next.js / Vercel Serverless.
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://localhost:4000";
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "";
 
 export interface HealthResponse {
   status: string;

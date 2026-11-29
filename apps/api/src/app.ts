@@ -256,8 +256,11 @@ export async function buildApiServer(opts: BuildAppOptions = {}): Promise<{
       return reply.code(400).send({ error: "Validation failed", details: parsed.error.issues });
     }
     try {
-      const job = orchestrator.enqueueJob(parsed.data);
-      return reply.code(202).send({ job: serializeJobSummary(job) });
+      const isServerless = process.env.VERCEL === "1" || process.env.SERVERLESS_SYNC_JOBS === "true";
+      const job = isServerless
+        ? await orchestrator.runJobToCompletion(parsed.data)
+        : orchestrator.enqueueJob(parsed.data);
+      return reply.code(isServerless ? 201 : 202).send({ job: serializeJobSummary(job) });
     } catch (err) {
       const status = err instanceof AddressValidationError ? 400 : 404;
       return reply.code(status).send({ error: err instanceof Error ? err.message : String(err) });

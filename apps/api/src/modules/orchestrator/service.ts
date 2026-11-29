@@ -326,8 +326,25 @@ export class ResearchOrchestrator {
 
   /**
    * Enqueues a new research job and starts asynchronous background execution immediately.
+   * When `waitForCompletion` is true (used in stateless serverless environments like Vercel),
+   * awaits completion before returning so the function does not freeze mid-job.
    */
   enqueueJob(input: CreateResearchJobRequest): FullResearchJobState {
+    const job = this.createJobRecord(input);
+    // Run asynchronously outside the HTTP request cycle
+    setImmediate(() => {
+      void this.executeJobPipeline(job);
+    });
+    return job;
+  }
+
+  async runJobToCompletion(input: CreateResearchJobRequest): Promise<FullResearchJobState> {
+    const job = this.createJobRecord(input);
+    await this.executeJobPipeline(job);
+    return job;
+  }
+
+  private createJobRecord(input: CreateResearchJobRequest): FullResearchJobState {
     let protocol: ProtocolDefinition | undefined;
     if (input.protocolSlug) {
       protocol = this.registry.getBySlug(input.protocolSlug);
@@ -375,12 +392,6 @@ export class ResearchOrchestrator {
     };
 
     this.jobs.set(job.id, job);
-
-    // Run asynchronously outside the HTTP request cycle
-    setImmediate(() => {
-      void this.executeJobPipeline(job);
-    });
-
     return job;
   }
 
