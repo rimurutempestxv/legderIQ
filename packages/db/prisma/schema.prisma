@@ -1,0 +1,642 @@
+// =============================================================================
+// Evidence-Backed Crypto Financial Intelligence Platform — Prisma Schema
+// =============================================================================
+// Standards enforced:
+// - UUID primary keys consistently across all models
+// - UTC timestamps (Timestamptz) everywhere
+// - Decimal / NUMERIC columns for ALL financial amounts, ratios, and token supplies
+// - Raw unmodified Telegraph JSON payloads stored separately from normalized data
+// - Strict separation of Settlement (Ethereum Sepolia) vs Research (Mainnet) networks
+// - Unique idempotency keys on TelegraphRequest & PaymentRecord to prevent double-spend
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS
+// -----------------------------------------------------------------------------
+
+enum UserRole {
+  ANALYST
+  ADMIN
+  REVIEWER
+}
+
+enum NetworkRole {
+  SETTLEMENT
+  RESEARCH
+}
+
+enum NetworkEnvironment {
+  TESTNET
+  MAINNET
+}
+
+enum JobStatus {
+  QUEUED
+  PLANNING
+  PURCHASING_INTELLIGENCE
+  NORMALIZING
+  CALCULATING
+  COMPLETED
+  COMPLETED_WITH_GAPS
+  FAILED
+}
+
+enum TaskType {
+  PROTOCOL_RESOLVE
+  BASELINE_DEFILLAMA
+  BASELINE_COINGECKO
+  ONCHAIN_VIEM_READ
+  TELEGRAPH_INTENT_ASK
+  NORMALIZE_EVIDENCE
+  FINANCIAL_CALCULATION
+  WASH_ACTIVITY_ANALYSIS
+  REPORT_SYNTHESIS
+}
+
+enum TaskStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  SKIPPED
+  FAILED
+}
+
+enum TelegraphRequestMode {
+  AUTO_ROUTED
+  SINGLE_MINER
+  ANJOMAN_KEY
+}
+
+enum SettlementRail {
+  SEPOLIA_ESCROW
+  ANJOMAN_ESCROW
+}
+
+enum TelegraphRequestStatus {
+  RESERVED
+  SENT
+  SUCCEEDED
+  PARTIAL
+  REFUSED
+  FAILED
+  DRY_RUN
+}
+
+enum PaymentStatus {
+  RESERVED
+  SETTLED
+  RELEASED
+  REFUSED
+  FAILED
+  DRY_RUN
+}
+
+enum VerificationStatus {
+  VERIFIED
+  REPORTED
+  ESTIMATED
+  UNAVAILABLE
+  RISK_SIGNAL
+}
+
+enum ConfidenceLevel {
+  HIGH
+  MEDIUM
+  LOW
+  NONE
+}
+
+enum MetricWindow {
+  DAILY_24H
+  WEEKLY_7D
+  MONTHLY_30D
+  ALL_TIME
+  POINT_IN_TIME
+}
+
+enum WashVerdict {
+  ORGANIC
+  INCONCLUSIVE
+  LIKELY_WASH_TRADING
+  WASH_TRADING
+  UNAVAILABLE
+}
+
+enum RiskIndicatorLevel {
+  LOW
+  MODERATE
+  ELEVATED
+  HIGH
+  UNAVAILABLE
+}
+
+enum AuditActorType {
+  SYSTEM
+  AGENT
+  PAYMENT_CONTROLLER
+  USER
+}
+
+enum AuditSeverity {
+  INFO
+  WARN
+  ERROR
+}
+
+// -----------------------------------------------------------------------------
+// 1. USERS & ACCESS
+// -----------------------------------------------------------------------------
+
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+  email        String        @unique
+  displayName  String
+  passwordHash String?
+  role         UserRole      @default(ANALYST)
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+
+  researchJobs ResearchJob[]
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+// -----------------------------------------------------------------------------
+// 2. BLOCKCHAIN NETWORKS (STRICT SETTLEMENT VS RESEARCH SEPARATION)
+// -----------------------------------------------------------------------------
+
+model BlockchainNetwork {
+  id               String             @id @default(uuid()) @db.Uuid
+  slug             String             @unique // e.g., "ethereum-sepolia", "ethereum-mainnet"
+  name             String
+  chainId          Int
+  caip2Id          String             @unique // e.g., "eip155:11155111", "eip155:1"
+  role             NetworkRole
+  environment      NetworkEnvironment
+  nativeSymbol     String
+  rpcUrlEnvKey     String             // Env var name holding RPC URL (never store secret URLs directly)
+  explorerBaseUrl  String
+  escrowContract   String?            // Populated ONLY for SETTLEMENT network (Sepolia Telegraph Diamond)
+  isEnabled        Boolean            @default(true)
+  createdAt        DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @db.Timestamptz(3)
+
+  protocols           Protocol[]         @relation("PrimaryNetwork")
+  tokens              Token[]
+  settlementJobs      ResearchJob[]      @relation("JobSettlementNetwork")
+  researchJobs        ResearchJob[]      @relation("JobResearchNetwork")
+  paymentRecords      PaymentRecord[]
+
+  @@index([role, environment])
+  @@map("blockchain_networks")
+}
+
+// -----------------------------------------------------------------------------
+// 3. PROTOCOLS & TOKENS
+// -----------------------------------------------------------------------------
+
+model Protocol {
+  id                  String               @id @default(uuid()) @db.Uuid
+  slug                String               @unique // e.g., "uniswap-v3", "aave-v3"
+  name                String
+  category            String               // e.g., "DEX", "Lending"
+  description         String?
+  websiteUrl          String?
+  defillamaSlug       String?              // e.g., "uniswap", "aave"
+  coingeckoId         String?              // e.g., "uniswap", "aave"
+  treasuryAddress     String?              // Checksummed EVM address for pinned-block ONCHAIN_METRIC_VERIFY_GENERAL
+  feeCollectorAddress String?              // Optional protocol fee collector / controller contract
+  primaryNetworkId    String               @db.Uuid
+  isGoldenPath        Boolean              @default(false)
+  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
+
+  primaryNetwork      BlockchainNetwork    @relation("PrimaryNetwork", fields: [primaryNetworkId], references: [id])
+  tokens              Token[]
+  researchJobs        ResearchJob[]
+  financialMetrics    FinancialMetric[]
+  washFindings        WashActivityFinding[]
+  reports             ResearchReport[]
+
+  @@index([name])
+  @@index([defillamaSlug])
+  @@map("protocols")
+}
+
+model Token {
+  id                    String            @id @default(uuid()) @db.Uuid
+  protocolId            String            @db.Uuid
+  networkId             String            @db.Uuid
+  symbol                String
+  name                  String
+  contractAddress       String            // Checksummed EVM address
+  decimals              Int               // Handles 18, 6 (USDC), 8 (WBTC), etc.
+  isProxy               Boolean           @default(false)
+  implementationAddress String?
+  coingeckoId           String?
+  isPrimary             Boolean           @default(true)
+  createdAt             DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime          @updatedAt @db.Timestamptz(3)
+
+  protocol              Protocol          @relation(fields: [protocolId], references: [id], onDelete: Cascade)
+  network               BlockchainNetwork @relation(fields: [networkId], references: [id])
+  financialMetrics      FinancialMetric[]
+
+  @@unique([networkId, contractAddress])
+  @@index([symbol])
+  @@map("tokens")
+}
+
+// -----------------------------------------------------------------------------
+// 4. ASYNC RESEARCH JOBS & SUB-TASKS (EXPLICIT STATE MACHINE)
+// -----------------------------------------------------------------------------
+
+model ResearchJob {
+  id                   String                @id @default(uuid()) @db.Uuid
+  protocolId           String                @db.Uuid
+  requestedByUserId    String?               @db.Uuid
+  settlementNetworkId  String                @db.Uuid
+  researchNetworkId    String                @db.Uuid
+
+  // Explicit state machine status
+  status               JobStatus             @default(QUEUED)
+  progressPercent      Int                   @default(0)
+  currentStageMessage  String?
+
+  // Input specification & analysis window
+  inputQueryJson       Json                  // Original user search/contract input
+  windowDays           Int                   @default(30)
+  pinnedMainnetBlock   BigInt?               // Block number pinned for deterministic Mainnet verification
+
+  // Spend guardrails snapshot for this job
+  budgetCapUsd         Decimal               @db.Decimal(18, 6)
+  totalReservedUsd     Decimal               @default(0) @db.Decimal(18, 6)
+  totalSpentUsd        Decimal               @default(0) @db.Decimal(18, 6)
+  maxTelegraphCalls    Int
+  telegraphCallsUsed   Int                   @default(0)
+  dryRun               Boolean               @default(false)
+
+  // Gap & failure metadata (supports COMPLETED_WITH_GAPS)
+  gapsJson             Json?                 // Structured array of { section, intent, reason, timestamp }
+  errorCode            String?
+  errorMessage         String?
+
+  startedAt            DateTime?             @db.Timestamptz(3)
+  completedAt          DateTime?             @db.Timestamptz(3)
+  createdAt            DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @db.Timestamptz(3)
+
+  protocol             Protocol              @relation(fields: [protocolId], references: [id])
+  requestedByUser      User?                 @relation(fields: [requestedByUserId], references: [id])
+  settlementNetwork    BlockchainNetwork     @relation("JobSettlementNetwork", fields: [settlementNetworkId], references: [id])
+  researchNetwork      BlockchainNetwork     @relation("JobResearchNetwork", fields: [researchNetworkId], references: [id])
+
+  tasks                ResearchTask[]
+  telegraphRequests    TelegraphRequest[]
+  paymentRecords       PaymentRecord[]
+  financialMetrics     FinancialMetric[]
+  evidenceRecords      EvidenceRecord[]
+  washFindings         WashActivityFinding[]
+  report               ResearchReport?
+  auditLogs            AuditLog[]
+
+  @@index([protocolId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("research_jobs")
+}
+
+model ResearchTask {
+  id                String            @id @default(uuid()) @db.Uuid
+  jobId             String            @db.Uuid
+  taskKey           String            // Deterministic key within job, e.g. "telegraph:WASH_TRADING_DETECTION_GENERAL"
+  taskType          TaskType
+  label             String
+  status            TaskStatus        @default(PENDING)
+  targetIntent      String?           // Canonical Telegraph intent ID if applicable
+  inputParamsJson   Json?
+  outputSummaryJson Json?
+  attemptCount      Int               @default(0)
+  maxAttempts       Int               @default(3)
+  errorCode         String?
+  errorMessage      String?
+  startedAt         DateTime?         @db.Timestamptz(3)
+  completedAt       DateTime?         @db.Timestamptz(3)
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @db.Timestamptz(3)
+
+  job               ResearchJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  telegraphRequests TelegraphRequest[]
+
+  @@unique([jobId, taskKey])
+  @@index([jobId, status])
+  @@map("research_tasks")
+}
+
+// -----------------------------------------------------------------------------
+// 5. TELEGRAPH INTELLIGENCE, PAYMENTS, RECEIPTS & PROVIDERS
+// -----------------------------------------------------------------------------
+
+model IntelligenceProvider {
+  id                String              @id @default(uuid()) @db.Uuid
+  telegraphMinerId  String              @unique // Live miner ID from /engine/v1/miners
+  slug              String              @unique
+  name              String
+  baseUrl           String?
+  operatorHost      String              // Normalized hostname for independent-corroboration checks
+  capabilitiesJson  Json?               // Array of served canonical intent IDs
+  lastEpochScore    Decimal?            @db.Decimal(12, 6)
+  lastEpochRank     Int?
+  lastSeenEpoch     Int?
+  isActive          Boolean             @default(true)
+  createdAt         DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @db.Timestamptz(3)
+
+  responses         TelegraphResponse[]
+  receipts          Receipt[]
+  evidenceRecords   EvidenceRecord[]
+
+  @@index([operatorHost])
+  @@map("intelligence_providers")
+}
+
+model TelegraphRequest {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  jobId               String                 @db.Uuid
+  taskId              String?                @db.Uuid
+  // sha256(jobId + intentId + canonicalNormalizedInput + timeWindow)
+  idempotencyKey      String                 @unique
+  intentId            String                 // Canonical Telegraph intent ID, e.g. WASH_TRADING_DETECTION_GENERAL
+  requestMode         TelegraphRequestMode   @default(AUTO_ROUTED)
+  settlementRail      SettlementRail         @default(SEPOLIA_ESCROW)
+  settlementNetwork   String                 @default("eip155:11155111")
+  endpointUrl         String
+  requestedMinerSlug  String?
+  requestPayloadJson  Json                   // Exact body sent to Telegraph
+  maxBudgetUusdc      BigInt?
+  status              TelegraphRequestStatus @default(RESERVED)
+  httpStatus          Int?
+  externalRequestId   String?                // Request / correlation ID returned by Telegraph node
+  errorMessage        String?
+  sentAt              DateTime?              @db.Timestamptz(3)
+  completedAt         DateTime?              @db.Timestamptz(3)
+  createdAt           DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime               @updatedAt @db.Timestamptz(3)
+
+  job                 ResearchJob            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  task                ResearchTask?          @relation(fields: [taskId], references: [id])
+  response            TelegraphResponse?
+  paymentRecord       PaymentRecord?
+  receipts            Receipt[]
+  evidenceRecords     EvidenceRecord[]
+  washFindings        WashActivityFinding[]
+
+  @@index([jobId, createdAt(sort: Desc)])
+  @@index([intentId])
+  @@map("telegraph_requests")
+}
+
+model TelegraphResponse {
+  id                    String                @id @default(uuid()) @db.Uuid
+  telegraphRequestId    String                @unique @db.Uuid
+  providerId            String?               @db.Uuid
+  operatorHost          String?               // Copied/normalized at ingest time for audit immutability
+
+  // STRICT SEPARATION: raw unmodified provider JSON vs normalized fields
+  rawPayloadJson        Json                  // Unmodified raw HTTP response body
+  normalizedPayloadJson Json?                 // Validated, unit-normalized data extracted by Normalisation Engine
+
+  fulfillmentStatus     String?               // e.g. "complete", "partial", "raw"
+  fieldStatusJson       Json?
+  provenanceJson        Json?                 // Node-reported field-level miner provenance
+  schemaValid           Boolean               @default(false)
+  validationErrorsJson  Json?
+  receivedAt            DateTime              @default(now()) @db.Timestamptz(3)
+
+  telegraphRequest      TelegraphRequest      @relation(fields: [telegraphRequestId], references: [id], onDelete: Cascade)
+  provider              IntelligenceProvider? @relation(fields: [providerId], references: [id])
+
+  @@map("telegraph_responses")
+}
+
+model PaymentRecord {
+  id                 String            @id @default(uuid()) @db.Uuid
+  jobId              String            @db.Uuid
+  telegraphRequestId String            @unique @db.Uuid
+  idempotencyKey     String            @unique
+  networkId          String            @db.Uuid
+  settlementRail     SettlementRail    @default(SEPOLIA_ESCROW)
+  payerAddress       String            // Server-side Sepolia escrow wallet address (or anjoman account ref)
+  payeeContract      String            // Ledger Diamond 0x72a70e94...aa08b
+  reservedUusdc      BigInt
+  billedUusdc        BigInt            @default(0)
+  reservedAmountUsd  Decimal           @db.Decimal(18, 6)
+  billedAmountUsd    Decimal           @default(0) @db.Decimal(18, 6)
+  status             PaymentStatus     @default(RESERVED)
+  authorizationNonce String?           // 0x 32-byte EIP-191 escrow nonce
+  validAfter         BigInt?
+  validBefore        BigInt?
+  refusalReason      String?
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
+
+  job                ResearchJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  telegraphRequest   TelegraphRequest  @relation(fields: [telegraphRequestId], references: [id], onDelete: Cascade)
+  network            BlockchainNetwork @relation(fields: [networkId], references: [id])
+  receipts           Receipt[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([jobId])
+  @@map("payment_records")
+}
+
+model Receipt {
+  id                 String                @id @default(uuid()) @db.Uuid
+  telegraphRequestId String                @db.Uuid
+  paymentRecordId    String                @db.Uuid
+  providerId         String?               @db.Uuid
+  receiptHash        String?               // Cryptographic receipt reference / tx hash if returned
+  rawReceiptHeader   String?               // Base64 X-PAYMENT-RESPONSE header preserved verbatim
+  parsedReceiptJson  Json                  // Decoded receipt payload + fulfillment payment row
+  ledgerEpoch        Int?
+  settlementNetwork  String                @default("eip155:11155111")
+  amountUusdc        BigInt
+  amountUsd          Decimal               @db.Decimal(18, 6)
+  verifiedOnLedger   Boolean               @default(false)
+  issuedAt           DateTime              @default(now()) @db.Timestamptz(3)
+
+  telegraphRequest   TelegraphRequest      @relation(fields: [telegraphRequestId], references: [id], onDelete: Cascade)
+  paymentRecord      PaymentRecord         @relation(fields: [paymentRecordId], references: [id], onDelete: Cascade)
+  provider           IntelligenceProvider? @relation(fields: [providerId], references: [id])
+  evidenceRecords    EvidenceRecord[]
+  washFindings       WashActivityFinding[]
+
+  @@index([telegraphRequestId])
+  @@index([receiptHash])
+  @@map("receipts")
+}
+
+// -----------------------------------------------------------------------------
+// 6. FINANCIAL METRICS, EVIDENCE CENTRE & WASH ACTIVITY
+// -----------------------------------------------------------------------------
+
+model FinancialMetric {
+  id                 String             @id @default(uuid()) @db.Uuid
+  jobId              String             @db.Uuid
+  protocolId         String             @db.Uuid
+  tokenId            String?            @db.Uuid
+
+  metricKey          String             // e.g., "gross_protocol_fees_30d", "net_protocol_revenue_30d", "token_total_supply"
+  metricLabel        String
+  // Null explicitly represents UNAVAILABLE — never silently coerced to 0
+  value              Decimal?           @db.Decimal(38, 12)
+  unit               String             // e.g., "USD", "PERCENT", "TOKENS", "ADDRESSES", "USD_PER_ADDRESS"
+  currency           String?            // e.g., "USD"
+  windowType         MetricWindow
+  windowStart        DateTime?          @db.Timestamptz(3)
+  windowEnd          DateTime?          @db.Timestamptz(3)
+
+  verificationStatus VerificationStatus
+  sourceClassification String           // "ONCHAIN_VIEM" | "TELEGRAPH" | "DEFILLAMA" | "COINGECKO" | "DERIVED" | "UNAVAILABLE"
+
+  // Mandatory accounting transparency metadata (Section 11)
+  definition         String
+  formula            String
+  assumptions        String?
+  limitations        String?
+  rawInputsJson      Json?              // Exact Decimal string inputs passed to deterministic calculation
+
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+
+  job                ResearchJob        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  protocol           Protocol           @relation(fields: [protocolId], references: [id])
+  token              Token?             @relation(fields: [tokenId], references: [id])
+  evidenceRecords    EvidenceRecord[]
+
+  @@index([jobId, metricKey])
+  @@map("financial_metrics")
+}
+
+model EvidenceRecord {
+  id                           String                @id @default(uuid()) @db.Uuid
+  jobId                        String                @db.Uuid
+  financialMetricId            String?               @db.Uuid
+  telegraphRequestId           String?               @db.Uuid
+  receiptId                    String?               @db.Uuid
+  providerId                   String?               @db.Uuid
+  operatorHost                 String?               // Used to prevent false corroboration from same operator
+
+  metricName                   String
+  observedValue                Decimal?              @db.Decimal(38, 12)
+  observedText                 String?               // For qualitative/verdict or hex on-chain values
+  unit                         String
+  currency                     String?
+  dataSource                   String                // Exact source tag, e.g., "Telegraph:TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL", "Mainnet RPC:viem", "DefiLlama"
+  telegraphIntent              String?
+  externalRequestId            String?
+  receiptRef                   String?               // Receipt hash, block number + tx/call ref, or API endpoint snapshot
+  requestedAt                  DateTime              @db.Timestamptz(3)
+  observationPeriodStart       DateTime?             @db.Timestamptz(3)
+  observationPeriodEnd         DateTime?             @db.Timestamptz(3)
+  verificationStatus           VerificationStatus
+  confidenceLevel              ConfidenceLevel
+  confidenceScore              Decimal?              @db.Decimal(6, 4)
+  corroborationGroupKey        String?               // Groups evidence for the same metric across distinct operators
+  independentCorroborationCount Int                  @default(1)
+  limitations                  String?
+  rawSnapshotJson              Json?
+  createdAt                    DateTime              @default(now()) @db.Timestamptz(3)
+
+  job                          ResearchJob           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  financialMetric              FinancialMetric?      @relation(fields: [financialMetricId], references: [id], onDelete: SetNull)
+  telegraphRequest             TelegraphRequest?     @relation(fields: [telegraphRequestId], references: [id], onDelete: SetNull)
+  receipt                      Receipt?              @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  provider                     IntelligenceProvider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  @@index([jobId, metricName])
+  @@index([financialMetricId])
+  @@index([operatorHost])
+  @@map("evidence_records")
+}
+
+model WashActivityFinding {
+  id                 String              @id @default(uuid()) @db.Uuid
+  jobId              String              @db.Uuid
+  protocolId         String              @db.Uuid
+  telegraphRequestId String?             @db.Uuid
+  receiptId          String?             @db.Uuid
+  operatorHost       String?
+
+  subject            String              // Token, pool, pair, or contract analysed
+  verdict            WashVerdict         @default(UNAVAILABLE)
+  washVolumePct      Decimal?            @db.Decimal(10, 6)
+  riskIndicatorLevel RiskIndicatorLevel  @default(UNAVAILABLE)
+  signalsJson        Json                // Structured signals (circular flow, concentration, spikes, etc.)
+  supportingDataJson Json?               // Independent volume/TVL/fee-to-volume ratio cross-checks
+  summary            String
+  limitations        String?
+  observedAt         DateTime            @default(now()) @db.Timestamptz(3)
+
+  job                ResearchJob         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  protocol           Protocol            @relation(fields: [protocolId], references: [id])
+  telegraphRequest   TelegraphRequest?   @relation(fields: [telegraphRequestId], references: [id], onDelete: SetNull)
+  receipt            Receipt?            @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+
+  @@index([jobId])
+  @@map("wash_activity_findings")
+}
+
+// -----------------------------------------------------------------------------
+// 7. RESEARCH REPORTS & AUDIT LOGS
+// -----------------------------------------------------------------------------
+
+model ResearchReport {
+  id                  String      @id @default(uuid()) @db.Uuid
+  jobId               String      @unique @db.Uuid
+  protocolId          String      @db.Uuid
+  title               String
+  executiveSummary    String
+  sectionsJson        Json        // All structured report sections (overview, financials, supply, wash, evidence refs)
+  methodologyMarkdown String
+  limitationsMarkdown String
+  conclusion          String
+  dataFreshnessJson   Json        // Per-source timestamps and pinned Mainnet block
+  generatedAt         DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime    @updatedAt @db.Timestamptz(3)
+
+  job                 ResearchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  protocol            Protocol    @relation(fields: [protocolId], references: [id])
+
+  @@map("research_reports")
+}
+
+model AuditLog {
+  id           String         @id @default(uuid()) @db.Uuid
+  jobId        String?        @db.Uuid
+  userId       String?        @db.Uuid
+  actorType    AuditActorType
+  action       String         // e.g., "JOB_TRANSITION", "PAYMENT_RESERVED", "BUDGET_EXCEEDED", "CORROBORATION_REJECTED"
+  entityType   String
+  entityId     String?
+  severity     AuditSeverity  @default(INFO)
+  metadataJson Json?
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+
+  job          ResearchJob?   @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  user         User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([jobId, createdAt(sort: Desc)])
+  @@index([action])
+  @@map("audit_logs")
+}

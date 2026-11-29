@@ -1,0 +1,406 @@
+// =============================================================================
+// Typed REST & SSE Client for Fastify Backend API
+// =============================================================================
+
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://localhost:4000";
+
+export interface HealthResponse {
+  status: string;
+  reviewerBypassAuth: boolean;
+  storageMode: string;
+  settlementLayer: {
+    network: string;
+    caip2Id: string;
+    escrowContract: string;
+    authMode: string;
+    walletAddress: string | null;
+    credentialsConfigured: boolean;
+    dryRunDefault: boolean;
+  };
+  researchLayer: {
+    network: string;
+    caip2Id: string;
+    mode: string;
+  };
+  spendGuardrails: {
+    maxJobBudgetUsd: string;
+    maxDailyBudgetUsd: string;
+    maxTelegraphCallsPerJob: number;
+    rolling24hSpentUsd: string;
+  };
+}
+
+export interface ProtocolItem {
+  slug: string;
+  name: string;
+  category: string;
+  description: string;
+  websiteUrl: string | null;
+  defillamaSlug: string | null;
+  coingeckoId: string | null;
+  networkSlug: "ethereum-mainnet" | "arbitrum-one" | "polygon-pos";
+  chainId: number;
+  treasuryAddress: string | null;
+  feeCollectorAddress: string | null;
+  isGoldenPath: boolean;
+  primaryToken: {
+    symbol: string;
+    name: string;
+    contractAddress: string;
+    decimals: number;
+    isProxy: boolean;
+  };
+}
+
+export interface JobTaskDto {
+  id: string;
+  taskKey: string;
+  taskType: string;
+  label: string;
+  status: "PENDING" | "RUNNING" | "SUCCEEDED" | "PARTIAL" | "SKIPPED" | "FAILED";
+  targetIntent: string | null;
+  message: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface JobGapDto {
+  section: string;
+  intentId: string | null;
+  reason: string;
+  timestamp: string;
+}
+
+export interface ResearchJobSummary {
+  id: string;
+  protocol: {
+    slug: string;
+    name: string;
+    category: string;
+    tokenSymbol: string;
+    tokenAddress: string;
+    networkSlug: string;
+  };
+  status:
+    | "QUEUED"
+    | "PLANNING"
+    | "PURCHASING_INTELLIGENCE"
+    | "NORMALIZING"
+    | "CALCULATING"
+    | "COMPLETED"
+    | "COMPLETED_WITH_GAPS"
+    | "FAILED";
+  progressPercent: number;
+  currentStageMessage: string;
+  windowDays: number;
+  settlementNetwork: {
+    name: string;
+    caip2Id: string;
+    environment: string;
+    escrowContract: string;
+  };
+  researchNetwork: {
+    name: string;
+    caip2Id: string;
+    environment: string;
+  };
+  pinnedMainnetBlock: string | null;
+  budgetCapUsd: string;
+  totalSpentUsd: string;
+  telegraphCallsUsed: number;
+  maxTelegraphCalls: number;
+  dryRun: boolean;
+  tasks: JobTaskDto[];
+  gaps: JobGapDto[];
+  errorMessage: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface IncomeMetricDto {
+  metricKey: string;
+  metricLabel: string;
+  value: string | null;
+  unit: string;
+  currency: string | null;
+  windowType: string;
+  verificationStatus: "VERIFIED" | "REPORTED" | "ESTIMATED" | "UNAVAILABLE" | "RISK_SIGNAL";
+  sourceClassification: string;
+  definition: string;
+  formula: string;
+  assumptions: string | null;
+  limitations: string | null;
+  rawInputs: Record<string, string | null>;
+  evidenceIds: string[];
+}
+
+export interface PeriodSeriesRow {
+  periodKey: string;
+  grossFeesUsd: string | null;
+  netRevenueUsd: string | null;
+  supplySidePayoutsUsd: string | null;
+}
+
+export interface IncomeStatementResponse {
+  ready: boolean;
+  jobId?: string;
+  status: string;
+  protocolName?: string;
+  tokenSymbol?: string;
+  selectedWindowDays?: number;
+  computedAt?: string;
+  metrics?: IncomeMetricDto[];
+  series?: {
+    daily: PeriodSeriesRow[];
+    weekly: PeriodSeriesRow[];
+    monthly: PeriodSeriesRow[];
+  };
+  accountingDisclosures?: string[];
+}
+
+export interface EvidenceRecordDto {
+  id: string;
+  jobId: string;
+  metricKey: string | null;
+  metricName: string;
+  observedValue: string | null;
+  observedText: string | null;
+  unit: string;
+  currency: string | null;
+  dataSource: string;
+  telegraphIntent: string | null;
+  providerSlug: string | null;
+  providerName: string | null;
+  operatorHost: string | null;
+  externalRequestId: string | null;
+  receiptRef: string | null;
+  requestedAt: string;
+  verificationStatus: "VERIFIED" | "REPORTED" | "ESTIMATED" | "UNAVAILABLE" | "RISK_SIGNAL";
+  confidenceLevel: string;
+  confidenceScore: string | null;
+  independentCorroborationCount: number;
+  limitations: string | null;
+  rawSnapshot: unknown;
+}
+
+export interface WashActivityResponse {
+  ready: boolean;
+  washActivity?: {
+    subject: string;
+    verdict: string;
+    washVolumePct: string | null;
+    riskIndicatorLevel: string;
+    verificationStatus: "VERIFIED" | "REPORTED" | "ESTIMATED" | "UNAVAILABLE" | "RISK_SIGNAL";
+    signals: Array<{
+      category: string;
+      severity: string;
+      description: string;
+      observedMetric?: string;
+      source: string;
+    }>;
+    supportingCrossChecks: {
+      volumeToMarketCap24hPct: string | null;
+      feeToVolume24hBps: string | null;
+      independentOperatorCount: number;
+      hasIndependentCorroboration: boolean;
+    };
+    summary: string;
+    disclaimer: string;
+    limitations: string[];
+  };
+}
+
+export interface TokenSupplyResponse {
+  ready: boolean;
+  pinnedMainnetBlock?: string | null;
+  onchainToken?: {
+    networkSlug: string;
+    caip2Id: string;
+    rpcHost: string;
+    contractAddress: string;
+    blockNumber: string;
+    observedAt: string;
+    symbol: string | null;
+    name: string | null;
+    decimals: number;
+    rawTotalSupply: string;
+    normalizedTotalSupply: string;
+    isProxy: boolean;
+    proxyStandard: string;
+    implementationAddress: string | null;
+  } | null;
+  reconciliation?: {
+    authoritativeTotalSupply: string | null;
+    authoritativeSource: string;
+    verificationStatus: "VERIFIED" | "REPORTED" | "UNAVAILABLE";
+    decimals: number | null;
+    isProxy: boolean;
+    proxyStandard: string | null;
+    implementationAddress: string | null;
+    circulatingSupply: string | null;
+    circulatingSupplyRatioPct: string | null;
+    independentOperatorCount: number;
+    discrepancies: Array<{
+      comparedSource: string;
+      authoritativeValue: string;
+      comparedValue: string;
+      deviationPct: string;
+      severity: "ALIGNED" | "MINOR_VARIANCE" | "CONTRADICTION";
+      explanation: string;
+    }>;
+    limitations: string[];
+  };
+}
+
+export interface TelegraphActivityRow {
+  id: string;
+  jobId: string;
+  protocolName: string;
+  intentId: string;
+  idempotencyKey: string;
+  settlementNetwork: string;
+  settlementRail: string;
+  status: string;
+  httpStatus: number;
+  quotedUsd: string;
+  billedUsd: string;
+  providerSlug: string | null;
+  operatorHost: string | null;
+  receiptHash: string | null;
+  rawReceiptHeader: string | null;
+  parsedReceipt: Record<string, unknown> | null;
+  requestPayload: Record<string, unknown>;
+  rawResponseBody: unknown;
+  errorMessage: string | null;
+  timestamp: string;
+}
+
+export interface ReportResponse {
+  ready: boolean;
+  report?: {
+    jobId: string;
+    title: string;
+    generatedAt: string;
+    protocolOverview: Record<string, string | null>;
+    executiveSummary: string;
+    financialPerformance: Array<{
+      label: string;
+      value: string;
+      unit: string;
+      status: string;
+      source: string;
+      definition: string;
+    }>;
+    revenueBreakdown: Record<string, string>;
+    payingAddressAnalysis: Record<string, string>;
+    tokenSupplyAnalysis: {
+      authoritativeSupply: string;
+      authoritativeSource: string;
+      decimals: string;
+      proxyStatus: string;
+      circulatingSupply: string;
+      discrepancies: string[];
+    };
+    washActivityAssessment: {
+      verdict: string;
+      washVolumePct: string;
+      riskIndicatorLevel: string;
+      summary: string;
+      disclaimer: string;
+      signals: string[];
+    };
+    evidenceReferences: Array<{
+      id: string;
+      metricName: string;
+      dataSource: string;
+      verificationStatus: string;
+      receiptRef: string | null;
+      operatorHost: string | null;
+      requestedAt: string;
+    }>;
+    dataFreshness: Record<string, string | number | null>;
+    methodologyAndLimitations: string[];
+    conclusion: string;
+  };
+}
+
+async function fetchApi<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...init?.headers,
+    },
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) {
+    throw new Error(data.error || `API request failed (${res.status})`);
+  }
+  return data as T;
+}
+
+export const apiClient = {
+  getHealth: () => fetchApi<HealthResponse>("/api/v1/health"),
+  getAuthMe: () =>
+    fetchApi<{ authenticated: boolean; reviewerBypass: boolean; user: { displayName: string; email: string; role: string } | null }>(
+      "/api/v1/auth/me",
+    ),
+  getSettings: () => fetchApi<Record<string, unknown>>("/api/v1/settings"),
+  getProtocols: (q?: string) =>
+    fetchApi<{ count: number; protocols: ProtocolItem[] }>(
+      `/api/v1/protocols${q ? `?q=${encodeURIComponent(q)}` : ""}`,
+    ),
+  listJobs: () => fetchApi<{ count: number; jobs: ResearchJobSummary[] }>("/api/v1/research-jobs"),
+  getJob: (jobId: string) => fetchApi<{ job: ResearchJobSummary }>(`/api/v1/research-jobs/${jobId}`),
+  createJob: (body: Record<string, unknown>) =>
+    fetchApi<{ job: ResearchJobSummary }>("/api/v1/research-jobs", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  getIncomeStatement: (jobId: string) =>
+    fetchApi<IncomeStatementResponse>(`/api/v1/research-jobs/${jobId}/income-statement`),
+  getJobEvidence: (jobId: string) =>
+    fetchApi<{ jobId: string; count: number; evidence: EvidenceRecordDto[]; gaps: JobGapDto[] }>(
+      `/api/v1/research-jobs/${jobId}/evidence`,
+    ),
+  getWashActivity: (jobId: string) =>
+    fetchApi<WashActivityResponse>(`/api/v1/research-jobs/${jobId}/wash-activity`),
+  getTokenSupply: (jobId: string) =>
+    fetchApi<TokenSupplyResponse>(`/api/v1/research-jobs/${jobId}/token-supply`),
+  getReport: (jobId: string) =>
+    fetchApi<ReportResponse>(`/api/v1/research-jobs/${jobId}/report`),
+  getReportPdfUrl: (jobId: string) => `${API_BASE_URL}/api/v1/research-jobs/${jobId}/report/pdf`,
+  getTelegraphCatalog: () =>
+    fetchApi<{
+      epoch: { current_epoch: number; time_until_next_epoch?: string } | null;
+      totalCanonicalIntents: number;
+      coreIntents: Array<{ intent_id: string; lifecycle_state: string; miner_count: number; class: string; description: string }>;
+    }>("/api/v1/telegraph/catalog"),
+  getTelegraphActivity: () =>
+    fetchApi<{ count: number; settlementNetwork: string; activity: TelegraphActivityRow[] }>(
+      "/api/v1/telegraph/activity",
+    ),
+  getJobEventsUrl: (jobId: string) => `${API_BASE_URL}/api/v1/research-jobs/${jobId}/events`,
+};
+
+export function formatFinancialValue(value: string | null, unit: string): string {
+  if (value === null || value === undefined) return "UNAVAILABLE";
+  const num = Number(value);
+  if (!Number.isFinite(num)) return value;
+  if (unit === "USD" || unit === "USD_PER_ADDRESS") {
+    if (Math.abs(num) >= 1_000_000_000) return `$${(num / 1_000_000_000).toFixed(2)}B`;
+    if (Math.abs(num) >= 1_000_000) return `$${(num / 1_000_000).toFixed(2)}M`;
+    return `$${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  if (unit === "PERCENT") return `${num.toFixed(2)}%`;
+  if (unit === "TOKENS" || unit === "ADDRESSES") {
+    if (Math.abs(num) >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(3)}B`;
+    if (Math.abs(num) >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
+    return num.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  }
+  return num.toLocaleString("en-US", { maximumFractionDigits: 4 });
+}

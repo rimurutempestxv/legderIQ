@@ -1,0 +1,228 @@
+/* ============================================================================
+ * Dreelio-Inspired "Atmospheric Light" Institutional Design System
+ * Exact tokens audited from https://dreelio.framer.website in Phase 1
+ * ============================================================================ */
+
+:root {
+  --ink-primary: #1a1615;
+  --ink-body: #453f3d;
+  --ink-muted: #757170;
+  --eyebrow-sepia: #614a44;
+  --surface-pure: #ffffff;
+  --surface-offwhite: #f9f8f8;
+  --surface-alabaster: #f4f1ee;
+  --surface-cream: #f1ebe5;
+  --surface-cool-pill: #edeff0;
+  --border-hairline: #e4e2e2;
+  --sky-top: #9cc1e7;
+  --sky-mid: #e2ecf6;
+  --sky-bottom: #a7cbf2;
+  --sand-warm: #eddfd0;
+  --accent-blue: #84b9ef;
+  --sem-verified: #0ea158;
+  --sem-reported: #156cc2;
+  --sem-estimated: #cf8d13;
+  --sem-risk: #c9502e;
+  --sem-unavailable: #757170;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans), "Inter", system-ui, -apple-system, sans-serif;
+  color: var(--ink-primary);
+  font-feature-settings: "cv03" on, "cv04" on, "cv09" on, "cv11" on;
+}
+
+.dreelio-canvas {
+  background: linear-gradient(
+    180deg,
+    #fafafa 0%,
+    #f9f8f8 26%,
+    #f4f1ee 44%,
+    #e2ecf6 76%,
+    #a7cbf2 128%
+  );
+  background-attachment: fixed;
+}
+
+.dreelio-hero-frame {
+  background: linear-gradient(180deg, #9cc1e7 0%, #c8dcf0 42%, #eddfd0 100%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 28px;
+  box-shadow: 0 4px 50px rgba(97, 74, 68, 0.08);
+}
+
+.dreelio-glass-nav {
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(228, 226, 226, 0.85);
+  box-shadow: 0 4px 36px rgba(97, 74, 68, 0.07);
+}
+
+.dreelio-card {
+  background: #ffffff;
+  border: 1px solid #e4e2e2;
+  border-radius: 24px;
+  box-shadow: 0 4px 50px rgba(97, 74, 68, 0.06);
+}
+
+.dreelio-bento {
+  background: #f4f1ee;
+  border: 1px solid #e4e2e2;
+  border-radius: 24px;
+}
+
+.dreelio-inner {
+  background: #f9f8f8;
+  border: 1px solid #e4e2e2;
+  border-radius: 14px;
+}
+
+.dreelio-footer-glass {
+  background: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 24px;
+  box-shadow: 0 4px 50px rgba(97, 74, 68, 0.06);
+}
+
+.font-mono-eyebrow {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+  color: var(--eyebrow-sepia);
+}
+
+.font-mono-data {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-pill-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #1a1615;
+  color: #ffffff;
+  border: 1px solid #1a1615;
+  border-radius: 9999px;
+  padding: 11px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.btn-pill-dark:hover:not(:disabled) {
+  background: #2f2927;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(26, 22, 21, 0.16);
+}
+
+.btn-pill-dark:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-pill-light {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #ffffff;
+  color: #1a1615;
+  border: 1px solid #e4e2e2;
+  border-radius: 9999px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.btn-pill-light:hover:not(:disabled) {
+  background: #f4f1ee;
+  border-color: #cfcaca;
+}
+
+.btn-pill-cool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #edeff0;
+  color: #1a1615;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 9999px;
+  padding: 11px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+
+.btn-pill-cool:hover {
+  background: #ffffff;
+}
+
+.dreelio-input {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #e4e2e2;
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #1a1615;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.dreelio-input:focus {
+  border-color: #84b9ef;
+  box-shadow: 0 0 0 3px rgba(132, 185, 239, 0.25);
+}
+
+.dreelio-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+}
+
+.dreelio-table th {
+  text-align: left;
+  padding: 12px 14px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #757170;
+  background: #f9f8f8;
+  border-bottom: 1px solid #e4e2e2;
+}
+
+.dreelio-table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #efeae6;
+  vertical-align: middle;
+}
+
+.dreelio-table tbody tr:hover td {
+  background: #faf8f6;
+}

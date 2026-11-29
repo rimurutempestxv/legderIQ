@@ -1,0 +1,26 @@
+{
+  "name": "crypto-intel-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Evidence-Backed Crypto Financial Intelligence Platform powered by Telegraph Protocol",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run --workspaces --if-present typecheck",
+    "test": "npm run --workspaces --if-present test",
+    "db:validate": "npm run -w @crypto-intel/db validate",
+    "db:generate": "npm run -w @crypto-intel/db generate",
+    "db:migrate": "npm run -w @crypto-intel/db migrate:dev",
+    "db:seed": "npm run -w @crypto-intel/db seed",
+    "dev:api": "npm run -w @crypto-intel/api dev",
+    "dev:web": "npm run -w @crypto-intel/web dev"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}
