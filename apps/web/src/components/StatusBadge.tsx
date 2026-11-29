@@ -1,77 +1,115 @@
 "use client";
 
-import { DREELIO_TOKENS } from "@/design/tokens";
-
-export type VerificationStatusKey = keyof typeof DREELIO_TOKENS.semanticBadges;
+import { Badge, Tag } from "antd";
+import {
+  CheckCircleOutlined,
+  CloudOutlined,
+  ExclamationCircleOutlined,
+  FunctionOutlined,
+  MinusCircleOutlined,
+} from "@ant-design/icons";
 
 export function VerificationBadge({ status }: { status: string }) {
-  const key = (status in DREELIO_TOKENS.semanticBadges ? status : "UNAVAILABLE") as VerificationStatusKey;
-  const style = DREELIO_TOKENS.semanticBadges[key];
-
-  return (
-    <span
-      className="font-mono-data"
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        padding: "3px 10px",
-        borderRadius: 9999,
-        fontSize: 10.5,
-        fontWeight: 600,
-        letterSpacing: "0.04em",
-        color: style.fg,
-        backgroundColor: style.bg,
-        border: `1px solid ${style.border}`,
-        whiteSpace: "nowrap",
-      }}
-    >
-      <span
-        style={{
-          width: 6,
-          height: 6,
-          borderRadius: 9999,
-          backgroundColor: style.fg,
-          flexShrink: 0,
-        }}
-      />
-      {status}
-    </span>
-  );
+  switch (status) {
+    case "VERIFIED":
+      return (
+        <Tag
+          color="success"
+          icon={<CheckCircleOutlined />}
+          className="liq-mono"
+          style={{ marginInlineEnd: 0, fontWeight: 600, fontSize: 11, borderRadius: 6 }}
+        >
+          VERIFIED
+        </Tag>
+      );
+    case "REPORTED":
+      return (
+        <Tag
+          color="processing"
+          icon={<CloudOutlined />}
+          className="liq-mono"
+          style={{ marginInlineEnd: 0, fontWeight: 600, fontSize: 11, borderRadius: 6 }}
+        >
+          REPORTED
+        </Tag>
+      );
+    case "ESTIMATED":
+      return (
+        <Tag
+          color="warning"
+          icon={<FunctionOutlined />}
+          className="liq-mono"
+          style={{ marginInlineEnd: 0, fontWeight: 600, fontSize: 11, borderRadius: 6 }}
+        >
+          ESTIMATED
+        </Tag>
+      );
+    case "RISK_SIGNAL":
+      return (
+        <Tag
+          color="error"
+          icon={<ExclamationCircleOutlined />}
+          className="liq-mono"
+          style={{ marginInlineEnd: 0, fontWeight: 600, fontSize: 11, borderRadius: 6 }}
+        >
+          RISK SIGNAL
+        </Tag>
+      );
+    default:
+      return (
+        <Tag
+          color="default"
+          icon={<MinusCircleOutlined />}
+          className="liq-mono"
+          style={{ marginInlineEnd: 0, fontWeight: 600, fontSize: 11, borderRadius: 6 }}
+        >
+          {status || "UNAVAILABLE"}
+        </Tag>
+      );
+  }
 }
 
 export function JobStatusBadge({ status }: { status: string }) {
-  const palette: Record<string, { fg: string; bg: string; border: string }> = {
-    COMPLETED: DREELIO_TOKENS.semanticBadges.VERIFIED,
-    COMPLETED_WITH_GAPS: DREELIO_TOKENS.semanticBadges.ESTIMATED,
-    FAILED: DREELIO_TOKENS.semanticBadges.RISK_SIGNAL,
-    QUEUED: DREELIO_TOKENS.semanticBadges.UNAVAILABLE,
-    PLANNING: DREELIO_TOKENS.semanticBadges.REPORTED,
-    PURCHASING_INTELLIGENCE: DREELIO_TOKENS.semanticBadges.REPORTED,
-    NORMALIZING: DREELIO_TOKENS.semanticBadges.REPORTED,
-    CALCULATING: DREELIO_TOKENS.semanticBadges.REPORTED,
-  };
-  const s = palette[status] ?? DREELIO_TOKENS.semanticBadges.UNAVAILABLE;
+  const isRunning = [
+    "QUEUED",
+    "PLANNING",
+    "PURCHASING_INTELLIGENCE",
+    "NORMALIZING",
+    "CALCULATING",
+  ].includes(status);
+
+  const badgeStatus =
+    status === "COMPLETED"
+      ? "success"
+      : status === "COMPLETED_WITH_GAPS"
+        ? "warning"
+        : status === "FAILED"
+          ? "error"
+          : "processing";
+
+  const tagColor =
+    status === "COMPLETED"
+      ? "success"
+      : status === "COMPLETED_WITH_GAPS"
+        ? "warning"
+        : status === "FAILED"
+          ? "error"
+          : "processing";
 
   return (
-    <span
-      className="font-mono-data"
+    <Tag
+      color={tagColor}
+      className="liq-mono"
       style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        padding: "4px 12px",
-        borderRadius: 9999,
-        fontSize: 11,
+        marginInlineEnd: 0,
         fontWeight: 600,
-        color: s.fg,
-        backgroundColor: s.bg,
-        border: `1px solid ${s.border}`,
-        whiteSpace: "nowrap",
+        fontSize: 11,
+        borderRadius: 9999,
+        paddingInline: 10,
       }}
     >
-      <span style={{ width: 6, height: 6, borderRadius: 9999, backgroundColor: s.fg }} />
+      <Badge status={isRunning ? "processing" : badgeStatus} style={{ marginRight: 6 }} />
       {status.replace(/_/g, " ")}
-    </span>
+    </Tag>
   );
 }

@@ -7,11 +7,13 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
+  Tooltip as RechartsTooltip,
   ResponsiveContainer,
   Legend,
 } from "recharts";
-import { Info, FileSearch, ShieldAlert } from "lucide-react";
+import { Alert, Button, Card, Col, Empty, Row, Segmented, Space, Spin, Statistic, Table, Typography } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { FileSearchOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import {
   formatFinancialValue,
   type EvidenceRecordDto,
@@ -19,6 +21,9 @@ import {
   type IncomeStatementResponse,
 } from "@/lib/api";
 import { VerificationBadge } from "./StatusBadge";
+import { useLedgerTheme } from "./Providers";
+
+const { Text, Title } = Typography;
 
 interface IncomeStatementViewProps {
   statement: IncomeStatementResponse;
@@ -31,14 +36,20 @@ export function IncomeStatementView({
   evidence,
   onInspectEvidence,
 }: IncomeStatementViewProps) {
+  const { mode } = useLedgerTheme();
+  const isDark = mode === "dark";
   const [granularity, setGranularity] = useState<"daily" | "weekly" | "monthly">("daily");
-  const [expandedTooltipKey, setExpandedTooltipKey] = useState<string | null>(null);
 
   if (!statement.ready || !statement.metrics) {
     return (
-      <div className="dreelio-card" style={{ padding: 32, textAlign: "center", color: "#757170" }}>
-        Computing deterministic decimal.js Token Income Statement...
-      </div>
+      <Card>
+        <div style={{ padding: "48px 0", textAlign: "center" }}>
+          <Spin size="large" />
+          <div style={{ marginTop: 14, color: "var(--liq-ink-muted)" }}>
+            Computing deterministic decimal.js Token Income Statement...
+          </div>
+        </div>
+      </Card>
     );
   }
 
@@ -68,308 +79,297 @@ export function IncomeStatementView({
     netRevenue: r.netRevenueUsd ? Number(r.netRevenueUsd) : 0,
   }));
 
+  const columns: ColumnsType<IncomeMetricDto> = [
+    {
+      title: "Financial Metric",
+      dataIndex: "metricLabel",
+      key: "metricLabel",
+      width: 280,
+      render: (_text, row) => (
+        <div>
+          <Text strong>{row.metricLabel}</Text>
+          <div style={{ fontSize: 12, color: "var(--liq-ink-muted)", marginTop: 2 }}>{row.definition}</div>
+        </div>
+      ),
+    },
+    {
+      title: "Observed / Derived Value",
+      dataIndex: "value",
+      key: "value",
+      align: "right",
+      width: 170,
+      sorter: (a, b) => Number(a.value ?? -Infinity) - Number(b.value ?? -Infinity),
+      render: (val: string | null, row) => (
+        <Text
+          strong
+          className="liq-mono"
+          style={{ fontSize: 14, color: val ? undefined : "var(--liq-ink-muted)" }}
+        >
+          {formatFinancialValue(val, row.unit)}
+        </Text>
+      ),
+    },
+    {
+      title: "Status",
+      dataIndex: "verificationStatus",
+      key: "verificationStatus",
+      width: 135,
+      filters: [
+        { text: "VERIFIED", value: "VERIFIED" },
+        { text: "REPORTED", value: "REPORTED" },
+        { text: "ESTIMATED", value: "ESTIMATED" },
+        { text: "RISK_SIGNAL", value: "RISK_SIGNAL" },
+        { text: "UNAVAILABLE", value: "UNAVAILABLE" },
+      ],
+      onFilter: (value, row) => row.verificationStatus === value,
+      render: (status: string) => <VerificationBadge status={status} />,
+    },
+    {
+      title: "Source Class",
+      dataIndex: "sourceClassification",
+      key: "sourceClassification",
+      width: 130,
+      render: (s: string) => (
+        <Text className="liq-mono" style={{ fontSize: 12 }}>
+          {s}
+        </Text>
+      ),
+    },
+    {
+      title: "Window",
+      dataIndex: "windowType",
+      key: "windowType",
+      width: 130,
+      render: (w: string) => (
+        <Text type="secondary" className="liq-mono" style={{ fontSize: 11.5 }}>
+          {w}
+        </Text>
+      ),
+    },
+    {
+      title: "Evidence",
+      key: "evidence",
+      align: "right",
+      width: 120,
+      render: (_v, row) => {
+        const ev = findEvidenceForMetric(row);
+        return ev ? (
+          <Button
+            type="primary"
+            size="small"
+            icon={<FileSearchOutlined />}
+            onClick={() => onInspectEvidence(ev)}
+          >
+            Inspect
+          </Button>
+        ) : (
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            —
+          </Text>
+        );
+      },
+    },
+  ];
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
-      {/* Dreelio 4-Up KPI Row */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: 14,
-        }}
-      >
+    <Space direction="vertical" size={18} style={{ width: "100%" }}>
+      {/* Responsive 4-Up KPI Row */}
+      <Row gutter={[14, 14]}>
         {kpiCards.map((kpi) => {
           const ev = findEvidenceForMetric(kpi);
           return (
-            <button
-              key={kpi.metricKey}
-              type="button"
-              onClick={() => ev && onInspectEvidence(ev)}
-              className="dreelio-card"
-              style={{
-                padding: 20,
-                textAlign: "left",
-                cursor: ev ? "pointer" : "default",
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-                transition: "transform 140ms ease, border-color 140ms ease",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <span className="font-mono-eyebrow" style={{ fontSize: 10.5 }}>
-                  {kpi.metricLabel}
-                </span>
-              </div>
-              <div
-                className="tabular-nums"
-                style={{
-                  fontSize: 28,
-                  fontWeight: 600,
-                  letterSpacing: "-0.03em",
-                  color: kpi.value ? "#1a1615" : "#757170",
-                }}
+            <Col xs={24} sm={12} xl={6} key={kpi.metricKey}>
+              <Card
+                size="small"
+                className={ev ? "liq-kpi-clickable" : undefined}
+                onClick={() => ev && onInspectEvidence(ev)}
+                style={{ height: "100%" }}
               >
-                {formatFinancialValue(kpi.value, kpi.unit)}
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <VerificationBadge status={kpi.verificationStatus} />
-                {ev && (
-                  <span style={{ fontSize: 11.5, color: "#156cc2", fontWeight: 500, display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <FileSearch size={12} /> Evidence
-                  </span>
-                )}
-              </div>
-            </button>
+                <Space direction="vertical" size={8} style={{ width: "100%" }}>
+                  <span className="liq-eyebrow">{kpi.metricLabel}</span>
+                  <Statistic
+                    value={formatFinancialValue(kpi.value, kpi.unit)}
+                    valueStyle={{
+                      fontFamily: "var(--font-mono), monospace",
+                      fontVariantNumeric: "tabular-nums",
+                      fontSize: 26,
+                      fontWeight: 700,
+                      letterSpacing: "-0.02em",
+                      color: kpi.value ? undefined : "var(--liq-ink-muted)",
+                    }}
+                  />
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <VerificationBadge status={kpi.verificationStatus} />
+                    {ev && (
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        <FileSearchOutlined /> Proof
+                      </Text>
+                    )}
+                  </div>
+                </Space>
+              </Card>
+            </Col>
           );
         })}
-      </div>
+      </Row>
 
-      {/* Dreelio Gradient-Framed Revenue & Gross Fees Chart */}
-      <div
-        className="dreelio-hero-frame"
-        style={{ padding: 20, borderRadius: 24 }}
-      >
-        <div className="dreelio-card" style={{ padding: 22, borderRadius: 20 }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 12,
-              marginBottom: 18,
-            }}
-          >
-            <div>
-              <div className="font-mono-eyebrow" style={{ marginBottom: 4 }}>
-                HISTORICAL REVENUE &amp; GROSS FEES ({statement.protocolName})
-              </div>
-              <h3 style={{ margin: 0, fontSize: 19, fontWeight: 600, letterSpacing: "-0.02em" }}>
-                Gross Protocol Fees vs. Net Protocol Revenue (USD)
-              </h3>
-            </div>
-
-            {/* Dreelio Segmented Pill Switcher */}
-            <div
-              style={{
-                display: "inline-flex",
-                background: "#f4f1ee",
-                padding: 4,
-                borderRadius: 9999,
-                border: "1px solid #e4e2e2",
-              }}
-            >
-              {(["daily", "weekly", "monthly"] as const).map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => setGranularity(g)}
-                  style={{
-                    border: "none",
-                    borderRadius: 9999,
-                    padding: "6px 14px",
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    textTransform: "capitalize",
-                    background: granularity === g ? "#1a1615" : "transparent",
-                    color: granularity === g ? "#ffffff" : "#453f3d",
-                  }}
-                >
-                  {g}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {chartData.length > 0 ? (
-            <div style={{ width: "100%", height: 300 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 8, right: 16, left: 6, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="grossFeesFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#156cc2" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#156cc2" stopOpacity={0.02} />
-                    </linearGradient>
-                    <linearGradient id="netRevFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0ea158" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#0ea158" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#edeae7" />
-                  <XAxis dataKey="period" tick={{ fontSize: 11, fill: "#757170" }} minTickGap={24} />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: "#757170" }}
-                    tickFormatter={(v: number) =>
-                      v >= 1_000_000 ? `$${(v / 1_000_000).toFixed(1)}M` : v >= 1_000 ? `$${(v / 1_000).toFixed(0)}k` : `$${v}`
-                    }
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 14,
-                      border: "1px solid #e4e2e2",
-                      boxShadow: "0 4px 24px rgba(97,74,68,0.1)",
-                      fontSize: 12.5,
-                    }}
-                    formatter={(val: unknown, name: string) => [
-                      `$${Number(val ?? 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`,
-                      name === "grossFees" ? "Gross Protocol Fees" : "Net Protocol Revenue",
-                    ]}
-                  />
-                  <Legend
-                    formatter={(value) =>
-                      value === "grossFees" ? "Gross Protocol Fees (REPORTED)" : "Net Protocol Revenue (REPORTED)"
-                    }
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="grossFees"
-                    stroke="#156cc2"
-                    strokeWidth={2}
-                    fill="url(#grossFeesFill)"
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="netRevenue"
-                    stroke="#0ea158"
-                    strokeWidth={2}
-                    fill="url(#netRevFill)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <div style={{ padding: 40, textAlign: "center", color: "#757170", fontSize: 14 }}>
-              No historical DefiLlama time series available for this protocol.
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Complete Token Income Statement Accounting Table */}
-      <div className="dreelio-card" style={{ overflow: "hidden" }}>
-        <div style={{ padding: "18px 22px", borderBottom: "1px solid #e4e2e2", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+      {/* Revenue vs Gross Fees Time-Series Chart */}
+      <Card
+        title={
           <div>
-            <div className="font-mono-eyebrow" style={{ marginBottom: 4 }}>
-              DETERMINISTIC DECIMAL.JS INCOME STATEMENT
-            </div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
-              Full Protocol Financial Metrics &amp; Accounting Transparency
-            </h3>
+            <div className="liq-eyebrow">HISTORICAL REVENUE &amp; GROSS FEES ({statement.protocolName})</div>
+            <Title level={5} style={{ margin: "2px 0 0" }}>
+              Gross Protocol Fees vs. Net Protocol Revenue (USD)
+            </Title>
           </div>
-          <span className="font-mono-data" style={{ fontSize: 11.5, color: "#757170" }}>
-            Click any metric&apos;s Evidence button to inspect raw source &amp; receipt
-          </span>
-        </div>
+        }
+        extra={
+          <Segmented
+            value={granularity}
+            onChange={(val) => setGranularity(val as "daily" | "weekly" | "monthly")}
+            options={[
+              { label: "Daily", value: "daily" },
+              { label: "Weekly", value: "weekly" },
+              { label: "Monthly", value: "monthly" },
+            ]}
+          />
+        }
+      >
+        {chartData.length > 0 ? (
+          <div style={{ width: "100%", height: 310 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chartData} margin={{ top: 10, right: 16, left: 4, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="liqGrossFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#2563eb" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#2563eb" stopOpacity={0.02} />
+                  </linearGradient>
+                  <linearGradient id="liqNetFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#059669" stopOpacity={0.34} />
+                    <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#27272a" : "#e4e4e7"} />
+                <XAxis
+                  dataKey="period"
+                  tick={{ fontSize: 11, fill: isDark ? "#a1a1aa" : "#71717a" }}
+                  minTickGap={26}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: isDark ? "#a1a1aa" : "#71717a" }}
+                  tickFormatter={(v: number) =>
+                    v >= 1_000_000
+                      ? `$${(v / 1_000_000).toFixed(1)}M`
+                      : v >= 1_000
+                        ? `$${(v / 1_000).toFixed(0)}k`
+                        : `$${v}`
+                  }
+                />
+                <RechartsTooltip
+                  contentStyle={{
+                    borderRadius: 10,
+                    background: isDark ? "#18181d" : "#ffffff",
+                    border: `1px solid ${isDark ? "#27272a" : "#e4e4e7"}`,
+                    color: isDark ? "#fafafa" : "#111111",
+                    fontSize: 12.5,
+                  }}
+                  formatter={(val: unknown, name: string) => [
+                    `$${Number(val ?? 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`,
+                    name === "grossFees" ? "Gross Protocol Fees" : "Net Protocol Revenue",
+                  ]}
+                />
+                <Legend
+                  formatter={(value) =>
+                    value === "grossFees" ? "Gross Protocol Fees (REPORTED)" : "Net Protocol Revenue (REPORTED)"
+                  }
+                />
+                <Area
+                  type="monotone"
+                  dataKey="grossFees"
+                  stroke="#2563eb"
+                  strokeWidth={2}
+                  fill="url(#liqGrossFill)"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="netRevenue"
+                  stroke="#059669"
+                  strokeWidth={2}
+                  fill="url(#liqNetFill)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <Empty description="No DefiLlama historical fee/revenue series available for this protocol." />
+        )}
+      </Card>
 
-        <div style={{ overflowX: "auto" }}>
-          <table className="dreelio-table">
-            <thead>
-              <tr>
-                <th>Financial Metric</th>
-                <th style={{ textAlign: "right" }}>Value</th>
-                <th>Status</th>
-                <th>Source Class</th>
-                <th>Window</th>
-                <th style={{ textAlign: "right" }}>Proof &amp; Formula</th>
-              </tr>
-            </thead>
-            <tbody>
-              {statement.metrics.map((m) => {
-                const ev = findEvidenceForMetric(m);
-                const isOpen = expandedTooltipKey === m.metricKey;
-                return (
-                  <tr key={m.metricKey}>
-                    <td>
-                      <div style={{ fontWeight: 600, color: "#1a1615" }}>{m.metricLabel}</div>
-                      <div style={{ fontSize: 12, color: "#757170", marginTop: 2 }}>{m.definition}</div>
-                      {isOpen && (
-                        <div
-                          className="dreelio-inner"
-                          style={{ marginTop: 8, padding: 10, fontSize: 12, color: "#453f3d", lineHeight: 1.5 }}
-                        >
-                          <div>
-                            <strong>Formula:</strong> <code className="font-mono-data">{m.formula}</code>
-                          </div>
-                          {m.assumptions && (
-                            <div style={{ marginTop: 4 }}>
-                              <strong>Assumptions:</strong> {m.assumptions}
-                            </div>
-                          )}
-                          {m.limitations && (
-                            <div style={{ marginTop: 4, color: "#614a44" }}>
-                              <strong>Limitations:</strong> {m.limitations}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td
-                      className="tabular-nums font-mono-data"
-                      style={{
-                        textAlign: "right",
-                        fontWeight: 600,
-                        fontSize: 14,
-                        color: m.value ? "#1a1615" : "#757170",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {formatFinancialValue(m.value, m.unit)}
-                    </td>
-                    <td>
-                      <VerificationBadge status={m.verificationStatus} />
-                    </td>
-                    <td className="font-mono-data" style={{ fontSize: 12, color: "#453f3d" }}>
-                      {m.sourceClassification}
-                    </td>
-                    <td className="font-mono-data" style={{ fontSize: 11.5, color: "#757170" }}>
-                      {m.windowType}
-                    </td>
-                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                      <div style={{ display: "inline-flex", gap: 6 }}>
-                        <button
-                          type="button"
-                          className="btn-pill-light"
-                          style={{ padding: "5px 10px", fontSize: 12 }}
-                          onClick={() => setExpandedTooltipKey(isOpen ? null : m.metricKey)}
-                        >
-                          <Info size={13} /> Formula
-                        </button>
-                        {ev && (
-                          <button
-                            type="button"
-                            className="btn-pill-dark"
-                            style={{ padding: "5px 12px", fontSize: 12 }}
-                            onClick={() => onInspectEvidence(ev)}
-                          >
-                            <FileSearch size={13} /> Inspect
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Sortable, Filterable Institutional Accounting Table with Expandable Formula Rows */}
+      <Card
+        title={
+          <div>
+            <div className="liq-eyebrow">DETERMINISTIC DECIMAL.JS INCOME STATEMENT</div>
+            <Title level={5} style={{ margin: "2px 0 0" }}>
+              Protocol Financial Ledger &amp; Accounting Methodology
+            </Title>
+          </div>
+        }
+        extra={
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            <InfoCircleOutlined /> Expand any row for exact formula &amp; assumptions
+          </Text>
+        }
+        styles={{ body: { padding: 0 } }}
+      >
+        <Table<IncomeMetricDto>
+          rowKey="metricKey"
+          columns={columns}
+          dataSource={statement.metrics}
+          pagination={false}
+          size="middle"
+          scroll={{ x: "max-content" }}
+          expandable={{
+            expandedRowRender: (row) => (
+              <Space direction="vertical" size={4} style={{ width: "100%", paddingInline: 8 }}>
+                <div>
+                  <Text strong>Formula: </Text>
+                  <Text code className="liq-mono">
+                    {row.formula}
+                  </Text>
+                </div>
+                {row.assumptions && (
+                  <div>
+                    <Text strong>Assumptions: </Text>
+                    <Text type="secondary">{row.assumptions}</Text>
+                  </div>
+                )}
+                {row.limitations && (
+                  <div>
+                    <Text strong>Limitations: </Text>
+                    <Text type="warning">{row.limitations}</Text>
+                  </div>
+                )}
+              </Space>
+            ),
+          }}
+        />
+      </Card>
 
-      {/* Explicit Accounting Disclosures */}
       {statement.accountingDisclosures && statement.accountingDisclosures.length > 0 && (
-        <div className="dreelio-bento" style={{ padding: 20 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-            <ShieldAlert size={16} color="#614a44" />
-            <span className="font-mono-eyebrow">MANDATORY ACCOUNTING DISCLOSURES</span>
-          </div>
-          <ul style={{ margin: 0, paddingLeft: 18, color: "#453f3d", fontSize: 13.5, lineHeight: 1.65 }}>
-            {statement.accountingDisclosures.map((d, idx) => (
-              <li key={idx}>{d}</li>
-            ))}
-          </ul>
-        </div>
+        <Alert
+          type="info"
+          showIcon
+          message="Mandatory Accounting Disclosures"
+          description={
+            <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+              {statement.accountingDisclosures.map((d, idx) => (
+                <li key={idx}>{d}</li>
+              ))}
+            </ul>
+          }
+        />
       )}
-    </div>
+    </Space>
   );
 }

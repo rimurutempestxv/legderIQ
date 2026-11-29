@@ -1,67 +1,115 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowRight,
-  Compass,
-  Download,
-  FileText,
-  Layers,
-  Lock,
-  Play,
-  Receipt,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
-import { apiClient, type ProtocolItem } from "@/lib/api";
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Descriptions,
+  Divider,
+  Drawer,
+  Empty,
+  Form,
+  Grid,
+  Input,
+  Layout,
+  List,
+  Menu,
+  Modal,
+  Row,
+  Segmented,
+  Select,
+  Space,
+  Statistic,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import {
+  AppstoreOutlined,
+  AuditOutlined,
+  BulbOutlined,
+  CompassOutlined,
+  DashboardOutlined,
+  DownloadOutlined,
+  FileTextOutlined,
+  FundProjectionScreenOutlined,
+  LockOutlined,
+  MenuOutlined,
+  MoonOutlined,
+  PlayCircleOutlined,
+  PlusOutlined,
+  SafetyCertificateOutlined,
+  SearchOutlined,
+  SettingOutlined,
+  SunOutlined,
+  ThunderboltOutlined,
+} from "@ant-design/icons";
+import {
+  apiClient,
+  type ProtocolItem,
+  type ResearchJobSummary,
+  type TelegraphActivityRow,
+} from "@/lib/api";
 import { JobStatusBadge, VerificationBadge } from "./StatusBadge";
 import { WorkspaceTabs } from "./WorkspaceTabs";
+import { useLedgerTheme } from "./Providers";
+
+const { Header, Sider, Content, Footer } = Layout;
+const { Paragraph, Text, Title } = Typography;
 
 type NavSection = "overview" | "workspace" | "discovery" | "telegraph" | "reports" | "settings";
 
 export function PlatformApp() {
   const queryClient = useQueryClient();
+  const { mode, toggleMode } = useLedgerTheme();
+  const screens = Grid.useBreakpoint();
+  const isDesktop = Boolean(screens.lg);
+
   const [section, setSection] = useState<NavSection>("overview");
+  const [siderCollapsed, setSiderCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdSearch, setCmdSearch] = useState("");
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [discoveryQuery, setDiscoveryQuery] = useState("");
   const [windowDays, setWindowDays] = useState<7 | 30 | 90>(30);
   const [launcherMode, setLauncherMode] = useState<"golden" | "custom">("golden");
-  const [customName, setCustomName] = useState("");
-  const [customSymbol, setCustomSymbol] = useState("");
-  const [customNetwork, setCustomNetwork] = useState<"ethereum-mainnet" | "arbitrum-one" | "polygon-pos">("ethereum-mainnet");
-  const [customAddress, setCustomAddress] = useState("");
-  const [customLlamaSlug, setCustomLlamaSlug] = useState("");
   const [customError, setCustomError] = useState<string | null>(null);
+  const [customForm] = Form.useForm();
 
-  const healthQuery = useQuery({
-    queryKey: ["health"],
-    queryFn: apiClient.getHealth,
-  });
+  // Global ⌘K / Ctrl+K Command Palette shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
-  const authQuery = useQuery({
-    queryKey: ["auth-me"],
-    queryFn: apiClient.getAuthMe,
-  });
-
+  const healthQuery = useQuery({ queryKey: ["health"], queryFn: apiClient.getHealth });
+  const authQuery = useQuery({ queryKey: ["auth-me"], queryFn: apiClient.getAuthMe });
   const protocolsQuery = useQuery({
     queryKey: ["protocols", discoveryQuery],
     queryFn: () => apiClient.getProtocols(discoveryQuery || undefined),
   });
-
   const jobsQuery = useQuery({
     queryKey: ["jobs"],
     queryFn: apiClient.listJobs,
     refetchInterval: 5000,
   });
-
   const catalogQuery = useQuery({
     queryKey: ["telegraph-catalog"],
     queryFn: apiClient.getTelegraphCatalog,
   });
-
   const telegraphActQuery = useQuery({
     queryKey: ["telegraph-activity"],
     queryFn: apiClient.getTelegraphActivity,
@@ -74,6 +122,7 @@ export function PlatformApp() {
       setCustomError(null);
       setActiveJobId(res.job.id);
       setSection("workspace");
+      setCmdOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
     onError: (err: unknown) => {
@@ -86,21 +135,22 @@ export function PlatformApp() {
     startJobMutation.mutate({ protocolSlug: slug, windowDays });
   };
 
-  const launchCustomProtocol = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCustomSubmit = (values: {
+    name: string;
+    tokenSymbol: string;
+    networkSlug: "ethereum-mainnet" | "arbitrum-one" | "polygon-pos";
+    tokenContractAddress: string;
+    defillamaSlug?: string;
+  }) => {
     setCustomError(null);
-    if (!/^0x[a-fA-F0-9]{40}$/.test(customAddress.trim())) {
-      setCustomError("Invalid EVM contract address. Must be 0x followed by 40 hex characters.");
-      return;
-    }
     startJobMutation.mutate({
       windowDays,
       customProtocol: {
-        name: customName.trim(),
-        tokenSymbol: customSymbol.trim().toUpperCase(),
-        networkSlug: customNetwork,
-        tokenContractAddress: customAddress.trim(),
-        ...(customLlamaSlug.trim() ? { defillamaSlug: customLlamaSlug.trim().toLowerCase() } : {}),
+        name: values.name.trim(),
+        tokenSymbol: values.tokenSymbol.trim().toUpperCase(),
+        networkSlug: values.networkSlug,
+        tokenContractAddress: values.tokenContractAddress.trim(),
+        ...(values.defillamaSlug?.trim() ? { defillamaSlug: values.defillamaSlug.trim().toLowerCase() } : {}),
       },
     });
   };
@@ -110,1006 +160,955 @@ export function PlatformApp() {
   const protocols = protocolsQuery.data?.protocols ?? [];
   const goldenProtocols = protocols.filter((p) => p.isGoldenPath);
 
-  return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      {/* =================================================================== */}
-      {/* FLOATING FROSTED-GLASS CAPSULE NAVBAR (Dreelio Signature Pattern)   */}
-      {/* =================================================================== */}
-      <header
+  const navItems = [
+    { key: "overview", icon: <DashboardOutlined />, label: "Overview" },
+    { key: "workspace", icon: <FundProjectionScreenOutlined />, label: "Research Workspace" },
+    { key: "discovery", icon: <CompassOutlined />, label: "Protocol Discovery" },
+    { key: "telegraph", icon: <AuditOutlined />, label: "Telegraph Receipts" },
+    { key: "reports", icon: <FileTextOutlined />, label: "Reports & PDF" },
+    { key: "settings", icon: <SettingOutlined />, label: "Settings & Guardrails" },
+  ];
+
+  const handleNavClick = (key: NavSection) => {
+    setSection(key);
+    setMobileNavOpen(false);
+  };
+
+  const siderContent = (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "16px 12px" }}>
+      {/* Brand Mark */}
+      <div
+        onClick={() => handleNavClick("overview")}
         style={{
-          position: "sticky",
-          top: 14,
-          zIndex: 40,
-          maxWidth: 1240,
-          width: "calc(100% - 32px)",
-          margin: "14px auto 0",
-          padding: "10px 18px",
-          borderRadius: 9999,
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
-          gap: 14,
-          flexWrap: "wrap",
+          gap: 10,
+          padding: "4px 10px 16px",
+          cursor: "pointer",
         }}
-        className="dreelio-glass-nav"
       >
-        {/* Brand */}
-        <button
-          type="button"
-          onClick={() => setSection("overview")}
+        <div
           style={{
-            display: "inline-flex",
+            width: 32,
+            height: 32,
+            borderRadius: 9,
+            background: mode === "dark" ? "#3b82f6" : "#111111",
+            color: "#ffffff",
+            display: "flex",
             alignItems: "center",
-            gap: 10,
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            padding: 0,
+            justifyContent: "center",
+            flexShrink: 0,
+            fontWeight: 700,
           }}
         >
-          <span
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 9999,
-              background: "#1a1615",
-              color: "#ffffff",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <ShieldCheck size={16} />
-          </span>
-          <span style={{ fontWeight: 700, fontSize: 16, letterSpacing: "-0.02em", color: "#1a1615" }}>
-            VeriLedger
-          </span>
-          <span
-            className="font-mono-data"
-            style={{
-              fontSize: 10,
-              padding: "2px 8px",
-              borderRadius: 9999,
-              background: "#f4f1ee",
-              border: "1px solid #e4e2e2",
-              color: "#614a44",
-            }}
-          >
-            TELEGRAPH INTEL
-          </span>
-        </button>
+          <SafetyCertificateOutlined style={{ fontSize: 17 }} />
+        </div>
+        {!siderCollapsed && (
+          <div style={{ lineHeight: 1.15 }}>
+            <div style={{ fontWeight: 700, fontSize: 16, letterSpacing: "-0.02em" }}>LedgerIQ</div>
+            <div className="liq-mono" style={{ fontSize: 10, color: "var(--liq-ink-muted)" }}>
+              CRYPTO FINANCIAL INTEL
+            </div>
+          </div>
+        )}
+      </div>
 
-        {/* Center Navigation Links */}
-        <nav style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-          {(
-            [
-              { id: "overview", label: "Overview" },
-              { id: "workspace", label: "Workspace" },
-              { id: "discovery", label: "Discovery" },
-              { id: "telegraph", label: "Telegraph" },
-              { id: "reports", label: "Reports" },
-              { id: "settings", label: "Settings" },
-            ] as const
-          ).map((nav) => (
-            <button
-              key={nav.id}
-              type="button"
-              onClick={() => setSection(nav.id)}
+      {/* Navigation Menu */}
+      <Menu
+        mode="inline"
+        selectedKeys={[section]}
+        items={navItems}
+        onClick={({ key }) => handleNavClick(key as NavSection)}
+        style={{ borderInlineEnd: "none", flex: 1 }}
+      />
+
+      {/* Pinned Network Boundary Status Box */}
+      {!siderCollapsed && (
+        <Card
+          size="small"
+          style={{ marginTop: 12 }}
+          styles={{ body: { padding: 12 } }}
+        >
+          <Space direction="vertical" size={6} style={{ width: "100%" }}>
+            <span className="liq-eyebrow">NETWORK BOUNDARIES</span>
+            <div className="liq-mono" style={{ fontSize: 11, display: "flex", justifyContent: "space-between" }}>
+              <Text type="secondary">Settlement</Text>
+              <Text strong style={{ color: "#059669" }}>
+                Sepolia (11155111)
+              </Text>
+            </div>
+            <div className="liq-mono" style={{ fontSize: 11, display: "flex", justifyContent: "space-between" }}>
+              <Text type="secondary">Research</Text>
+              <Text strong style={{ color: "#2563eb" }}>
+                Mainnet RO (1)
+              </Text>
+            </div>
+            <Divider style={{ margin: "6px 0" }} />
+            <div className="liq-mono" style={{ fontSize: 11, display: "flex", justifyContent: "space-between" }}>
+              <Text type="secondary">24H Spend</Text>
+              <Text strong>
+                ${health?.spendGuardrails.rolling24hSpentUsd ? Number(health.spendGuardrails.rolling24hSpentUsd).toFixed(4) : "0.0000"} / $
+                {health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"}
+              </Text>
+            </div>
+          </Space>
+        </Card>
+      )}
+    </div>
+  );
+
+  const recentJobColumns: ColumnsType<ResearchJobSummary> = [
+    {
+      title: "Protocol",
+      key: "protocol",
+      render: (_v, j) => (
+        <Space>
+          <Text strong>{j.protocol.name}</Text>
+          <Tag className="liq-mono">{j.protocol.tokenSymbol}</Tag>
+        </Space>
+      ),
+    },
+    {
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      render: (s: string) => <JobStatusBadge status={s} />,
+    },
+    {
+      title: "Pinned Block",
+      dataIndex: "pinnedMainnetBlock",
+      key: "pinnedMainnetBlock",
+      render: (b: string | null) => <Text className="liq-mono">{b ? `#${b}` : "—"}</Text>,
+    },
+    {
+      title: "Sepolia Spend",
+      dataIndex: "totalSpentUsd",
+      key: "totalSpentUsd",
+      align: "right",
+      render: (v: string) => <Text className="liq-mono">${Number(v).toFixed(4)}</Text>,
+    },
+    {
+      title: "Gaps",
+      key: "gaps",
+      align: "center",
+      render: (_v, j) => <Tag color={j.gaps.length > 0 ? "warning" : "success"}>{j.gaps.length}</Tag>,
+    },
+    {
+      title: "Action",
+      key: "open",
+      align: "right",
+      render: (_v, j) => (
+        <Button
+          size="small"
+          type="primary"
+          onClick={() => {
+            setActiveJobId(j.id);
+            setSection("workspace");
+          }}
+        >
+          Open Workspace
+        </Button>
+      ),
+    },
+  ];
+
+  const globalTelegraphColumns: ColumnsType<TelegraphActivityRow> = [
+    {
+      title: "UTC Timestamp",
+      dataIndex: "timestamp",
+      key: "timestamp",
+      render: (t: string) => <Text className="liq-mono" style={{ fontSize: 11.5 }}>{t.slice(0, 19).replace("T", " ")}</Text>,
+    },
+    { title: "Protocol", dataIndex: "protocolName", key: "protocolName", render: (p: string) => <Text strong>{p}</Text> },
+    { title: "Canonical Intent", dataIndex: "intentId", key: "intentId", render: (i: string) => <Text className="liq-mono" style={{ fontSize: 11.5 }}>{i}</Text> },
+    {
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      render: (s: string) => (
+        <VerificationBadge status={s === "SUCCEEDED" ? "VERIFIED" : s === "DRY_RUN" ? "REPORTED" : "UNAVAILABLE"} />
+      ),
+    },
+    {
+      title: "Billed USD",
+      dataIndex: "billedUsd",
+      key: "billedUsd",
+      align: "right",
+      render: (v: string) => <Text className="liq-mono">${Number(v).toFixed(4)}</Text>,
+    },
+    {
+      title: "Receipt / Reason",
+      key: "receipt",
+      render: (_v, row) => <Text className="liq-mono" style={{ fontSize: 11.5 }}>{row.receiptHash ?? row.errorMessage ?? "Unbilled"}</Text>,
+    },
+  ];
+
+  // Filtered commands for ⌘K Command Palette
+  const commandItems = [
+    ...goldenProtocols.map((p) => ({
+      id: `run:${p.slug}`,
+      title: `Run ${p.name} (${p.primaryToken.symbol}) Financial Research`,
+      subtitle: `Ethereum Mainnet • ${p.primaryToken.contractAddress}`,
+      tag: "GOLDEN PATH",
+      action: () => launchGoldenProtocol(p.slug),
+    })),
+    ...navItems.map((n) => ({
+      id: `nav:${n.key}`,
+      title: `Go to ${n.label}`,
+      subtitle: "Navigate workspace view",
+      tag: "VIEW",
+      action: () => {
+        setSection(n.key as NavSection);
+        setCmdOpen(false);
+      },
+    })),
+    {
+      id: "theme:toggle",
+      title: `Switch to ${mode === "light" ? "Dark Institutional Terminal" : "Precision Light"} Theme`,
+      subtitle: "Toggle adaptive Light / Dark UI mode",
+      tag: "THEME",
+      action: () => {
+        toggleMode();
+        setCmdOpen(false);
+      },
+    },
+  ].filter(
+    (c) =>
+      !cmdSearch.trim() ||
+      `${c.title} ${c.subtitle} ${c.tag}`.toLowerCase().includes(cmdSearch.trim().toLowerCase()),
+  );
+
+  return (
+    <Layout style={{ minHeight: "100vh" }}>
+      {/* Desktop Persistent Collapsible Sider */}
+      {isDesktop && (
+        <Sider
+          width={248}
+          collapsedWidth={76}
+          collapsible
+          collapsed={siderCollapsed}
+          onCollapse={setSiderCollapsed}
+          theme={mode}
+          style={{ position: "sticky", top: 0, height: "100vh", overflowY: "auto" }}
+        >
+          {siderContent}
+        </Sider>
+      )}
+
+      {/* Mobile Slide-Out Navigation Drawer */}
+      <Drawer
+        placement="left"
+        width={272}
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        styles={{ body: { padding: 0 } }}
+        title="LedgerIQ Navigation"
+      >
+        {siderContent}
+      </Drawer>
+
+      <Layout>
+        {/* Sticky Top Institutional Header */}
+        <Header
+          className="liq-sticky-header"
+          style={{
+            height: 62,
+            paddingInline: isDesktop ? 28 : 14,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <Space size={10}>
+            {!isDesktop && (
+              <Button
+                type="text"
+                icon={<MenuOutlined />}
+                aria-label="Open navigation menu"
+                onClick={() => setMobileNavOpen(true)}
+              />
+            )}
+            <Button
+              icon={<SearchOutlined />}
+              onClick={() => setCmdOpen(true)}
               style={{
-                border: "none",
-                background: section === nav.id ? "#f4f1ee" : "transparent",
-                color: section === nav.id ? "#1a1615" : "#453f3d",
-                fontWeight: section === nav.id ? 600 : 500,
-                fontSize: 13.5,
-                padding: "7px 14px",
-                borderRadius: 9999,
-                cursor: "pointer",
+                width: isDesktop ? 310 : 165,
+                justifyContent: "space-between",
+                display: "inline-flex",
+                alignItems: "center",
+                color: "var(--liq-ink-muted)",
               }}
             >
-              {nav.label}
-            </button>
-          ))}
-        </nav>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {isDesktop ? "Search protocols or commands..." : "Search..."}
+              </span>
+              {isDesktop && (
+                <Tag className="liq-mono" style={{ marginInlineEnd: 0, fontSize: 10.5 }}>
+                  ⌘K
+                </Tag>
+              )}
+            </Button>
+          </Space>
 
-        {/* Network Boundary Status Pill + Primary Dark CTA */}
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            className="font-mono-data"
-            title="Strict Two-Layer Network Separation: Ethereum Sepolia for Telegraph Settlement, Ethereum Mainnet Read-Only for Protocol Research"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "5px 11px",
-              borderRadius: 9999,
-              background: "#f9f8f8",
-              border: "1px solid #e4e2e2",
-              fontSize: 10.5,
-              color: "#453f3d",
-            }}
-          >
-            <span style={{ width: 6, height: 6, borderRadius: 9999, background: "#0ea158" }} />
-            Sepolia Escrow | Mainnet RO
-          </div>
-          <button
-            type="button"
-            className="btn-pill-dark"
-            style={{ padding: "8px 16px", fontSize: 13 }}
-            onClick={() => {
-              setSection("overview");
-              document.getElementById("research-launcher")?.scrollIntoView({ behavior: "smooth" });
-            }}
-          >
-            New Research <ArrowRight size={14} />
-          </button>
-        </div>
-      </header>
+          <Space size={10}>
+            {isDesktop && (
+              <Tooltip title="Settlement Layer: Ethereum Sepolia (eip155:11155111) | Research Layer: Ethereum Mainnet Read-Only (eip155:1)">
+                <Tag className="liq-mono" style={{ marginInlineEnd: 0, padding: "4px 10px", borderRadius: 9999 }}>
+                  <Badge status="success" /> Sepolia Escrow | Mainnet RO
+                </Tag>
+              </Tooltip>
+            )}
 
-      {/* =================================================================== */}
-      {/* MAIN CONTENT CONTAINER                                              */}
-      {/* =================================================================== */}
-      <main
-        style={{
-          maxWidth: 1240,
-          width: "calc(100% - 32px)",
-          margin: "28px auto 48px",
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          gap: 32,
-        }}
-      >
-        {/* ----------------------------------------------------------------- */}
-        {/* VIEW 1: OVERVIEW DASHBOARD (Dreelio Hero + Live Launcher + Bento) */}
-        {/* ----------------------------------------------------------------- */}
-        {section === "overview" && (
-          <>
-            {/* Dreelio Atmospheric Sky-to-Sand Hero + Interactive Research Terminal */}
-            <section className="dreelio-hero-frame" style={{ padding: "44px 32px 32px" }}>
-              <div style={{ textAlign: "center", maxWidth: 820, margin: "0 auto 30px" }}>
-                <div
-                  className="font-mono-eyebrow"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "6px 14px",
-                    borderRadius: 9999,
-                    background: "rgba(255,255,255,0.72)",
-                    border: "1px solid rgba(255,255,255,0.9)",
-                    marginBottom: 18,
-                  }}
-                >
-                  <Sparkles size={13} color="#156cc2" />
-                  EVIDENCE-BACKED CRYPTO FINANCIAL INTELLIGENCE • TELEGRAPH PROTOCOL
-                </div>
+            <Tooltip title={`Switch to ${mode === "light" ? "Dark Terminal" : "Light Editorial"} mode`}>
+              <Button
+                shape="circle"
+                aria-label="Toggle Light/Dark theme"
+                icon={mode === "light" ? <MoonOutlined /> : <SunOutlined />}
+                onClick={toggleMode}
+              />
+            </Tooltip>
 
-                <h1
-                  style={{
-                    margin: "0 0 16px",
-                    fontSize: "clamp(36px, 5vw, 64px)",
-                    fontWeight: 600,
-                    lineHeight: 1.12,
-                    letterSpacing: "-0.03em",
-                    color: "#1a1615",
-                  }}
-                >
-                  Token income statements backed by verifiable on-chain proof.
-                </h1>
-                <p
-                  style={{
-                    margin: "0 auto 24px",
-                    maxWidth: 660,
-                    fontSize: 18,
-                    lineHeight: 1.55,
-                    color: "#453f3d",
-                  }}
-                >
-                  Autonomously purchase ranked intelligence over Ethereum Sepolia escrow, cross-verify live Mainnet
-                  token supply via <code className="font-mono-data">viem</code>, and audit every figure with deterministic{" "}
-                  <code className="font-mono-data">decimal.js</code> accounting.
-                </p>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setSection("overview");
+                document.getElementById("liq-launcher")?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              {isDesktop ? "New Analysis" : "Analyze"}
+            </Button>
+          </Space>
+        </Header>
 
-                <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    className="btn-pill-dark"
-                    disabled={startJobMutation.isPending}
-                    onClick={() => launchGoldenProtocol("uniswap-v3")}
-                  >
-                    <Play size={14} /> Run Uniswap v3 Research
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-pill-cool"
-                    disabled={startJobMutation.isPending}
-                    onClick={() => launchGoldenProtocol("aave-v3")}
-                  >
-                    Run Aave v3 Research
-                  </button>
-                </div>
-              </div>
+        {/* Main Workspace Canvas */}
+        <Content className="liq-main-pad" style={{ maxWidth: 1380, width: "100%", margin: "0 auto" }}>
+          {/* --------------------------------------------------------------- */}
+          {/* VIEW 1: OVERVIEW DASHBOARD                                      */}
+          {/* --------------------------------------------------------------- */}
+          {section === "overview" && (
+            <Space direction="vertical" size={22} style={{ width: "100%" }}>
+              {/* Institutional Hero Banner */}
+              <Card className="liq-hero-card">
+                <Row gutter={[24, 24]} align="middle">
+                  <Col xs={24} lg={15}>
+                    <Space size={8} wrap style={{ marginBottom: 12 }}>
+                      <Tag color="processing" icon={<ThunderboltOutlined />} className="liq-mono">
+                        TELEGRAPH PROTOCOL • EPOCH #{catalogQuery.data?.epoch?.current_epoch ?? "…"}
+                      </Tag>
+                      <Tag className="liq-mono">
+                        {catalogQuery.data?.totalCanonicalIntents ?? 136} CANONICAL INTENTS
+                      </Tag>
+                    </Space>
+                    <Title
+                      level={1}
+                      style={{
+                        margin: "0 0 12px",
+                        fontSize: isDesktop ? 40 : 28,
+                        lineHeight: 1.15,
+                        letterSpacing: "-0.03em",
+                      }}
+                    >
+                      Evidence-backed crypto financial intelligence.
+                    </Title>
+                    <Paragraph style={{ fontSize: 15.5, color: "var(--liq-ink-secondary)", maxWidth: 640, marginBottom: 20 }}>
+                      Generate deterministic <Text code>decimal.js</Text> token income statements combining autonomous{" "}
+                      <strong>Telegraph Protocol</strong> intelligence (Ethereum Sepolia escrow), live read-only{" "}
+                      <strong>Ethereum Mainnet</strong> <Text code>viem</Text> supply &amp; proxy audits, and DefiLlama / CoinGecko baselines.
+                    </Paragraph>
+                    <Space wrap size={10}>
+                      <Button
+                        type="primary"
+                        size="large"
+                        icon={<PlayCircleOutlined />}
+                        loading={startJobMutation.isPending}
+                        onClick={() => launchGoldenProtocol("uniswap-v3")}
+                      >
+                        Run Uniswap v3 Research
+                      </Button>
+                      <Button
+                        size="large"
+                        icon={<PlayCircleOutlined />}
+                        loading={startJobMutation.isPending}
+                        onClick={() => launchGoldenProtocol("aave-v3")}
+                      >
+                        Run Aave v3 Research
+                      </Button>
+                    </Space>
+                  </Col>
 
-              {/* Elevated White Workspace Card Inside Hero Frame (Dreelio Signature Showcase) */}
-              <div id="research-launcher" className="dreelio-card" style={{ padding: 26 }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: 12,
-                    marginBottom: 20,
-                  }}
-                >
+                  <Col xs={24} lg={9}>
+                    <Row gutter={[12, 12]}>
+                      <Col xs={12}>
+                        <Card size="small">
+                          <Statistic
+                            title="Golden-Path Targets"
+                            value={goldenProtocols.length}
+                            suffix="live"
+                            valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
+                          />
+                        </Card>
+                      </Col>
+                      <Col xs={12}>
+                        <Card size="small">
+                          <Statistic
+                            title="Jobs This Session"
+                            value={jobs.length}
+                            valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
+                          />
+                        </Card>
+                      </Col>
+                      <Col xs={24}>
+                        <Card size="small">
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                            <div>
+                              <div className="liq-eyebrow">TELEGRAPH CREDENTIALS</div>
+                              <Text strong className="liq-mono" style={{ fontSize: 12.5 }}>
+                                {health?.settlementLayer.credentialsConfigured
+                                  ? "LIVE SEPOLIA PAID READY"
+                                  : "DRY-RUN PROBE (ADD .env KEY)"}
+                              </Text>
+                            </div>
+                            <VerificationBadge
+                              status={health?.settlementLayer.credentialsConfigured ? "VERIFIED" : "REPORTED"}
+                            />
+                          </div>
+                        </Card>
+                      </Col>
+                    </Row>
+                  </Col>
+                </Row>
+              </Card>
+
+              {/* Autonomous Protocol Research Launcher */}
+              <Card
+                id="liq-launcher"
+                title={
                   <div>
-                    <div className="font-mono-eyebrow" style={{ marginBottom: 4 }}>
-                      AUTONOMOUS RESEARCH LAUNCHER
-                    </div>
-                    <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em" }}>
-                      Select a Golden-Path Protocol or Verify Any EVM Contract
-                    </h2>
+                    <div className="liq-eyebrow">AUTONOMOUS RESEARCH LAUNCHER</div>
+                    <Title level={5} style={{ margin: "2px 0 0" }}>
+                      Select a Golden-Path Protocol or Audit Any EVM Contract
+                    </Title>
                   </div>
-
-                  {/* Mode & Window Switchers */}
-                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-                    <div
-                      style={{
-                        display: "inline-flex",
-                        background: "#f4f1ee",
-                        padding: 4,
-                        borderRadius: 9999,
-                        border: "1px solid #e4e2e2",
-                      }}
-                    >
-                      {(["golden", "custom"] as const).map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => setLauncherMode(m)}
-                          style={{
-                            border: "none",
-                            borderRadius: 9999,
-                            padding: "6px 14px",
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                            background: launcherMode === m ? "#1a1615" : "transparent",
-                            color: launcherMode === m ? "#ffffff" : "#453f3d",
-                          }}
-                        >
-                          {m === "golden" ? "Golden-Path Targets" : "Custom Contract"}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div
-                      style={{
-                        display: "inline-flex",
-                        background: "#f4f1ee",
-                        padding: 4,
-                        borderRadius: 9999,
-                        border: "1px solid #e4e2e2",
-                      }}
-                    >
-                      {([7, 30, 90] as const).map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setWindowDays(d)}
-                          className="font-mono-data"
-                          style={{
-                            border: "none",
-                            borderRadius: 9999,
-                            padding: "6px 11px",
-                            fontSize: 11.5,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                            background: windowDays === d ? "#ffffff" : "transparent",
-                            color: "#1a1615",
-                            boxShadow: windowDays === d ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
-                          }}
-                        >
-                          {d}D
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
+                }
+                extra={
+                  <Space wrap size={8}>
+                    <Segmented
+                      value={launcherMode}
+                      onChange={(v) => setLauncherMode(v as "golden" | "custom")}
+                      options={[
+                        { label: "Golden-Path", value: "golden" },
+                        { label: "Custom EVM", value: "custom" },
+                      ]}
+                    />
+                    <Segmented
+                      value={windowDays}
+                      onChange={(v) => setWindowDays(v as 7 | 30 | 90)}
+                      options={[
+                        { label: "7D", value: 7 },
+                        { label: "30D", value: 30 },
+                        { label: "90D", value: 90 },
+                      ]}
+                    />
+                  </Space>
+                }
+              >
                 {launcherMode === "golden" ? (
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
+                  <Row gutter={[16, 16]}>
                     {goldenProtocols.map((proto: ProtocolItem) => (
-                      <div
-                        key={proto.slug}
-                        className="dreelio-inner"
-                        style={{
-                          padding: 20,
-                          display: "flex",
-                          flexDirection: "column",
-                          justifyContent: "space-between",
-                          gap: 14,
-                        }}
-                      >
-                        <div>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                            <span className="font-mono-eyebrow">{proto.category}</span>
-                            <VerificationBadge status="VERIFIED" />
-                          </div>
-                          <h3 style={{ margin: "0 0 6px", fontSize: 21, fontWeight: 600 }}>
-                            {proto.name}{" "}
-                            <span style={{ color: "#757170", fontWeight: 500 }}>({proto.primaryToken.symbol})</span>
-                          </h3>
-                          <p style={{ margin: "0 0 10px", fontSize: 13.5, color: "#453f3d", lineHeight: 1.5 }}>
-                            {proto.description}
-                          </p>
-                          <div className="font-mono-data" style={{ fontSize: 11.5, color: "#757170" }}>
-                            Mainnet Token: {proto.primaryToken.contractAddress}
-                          </div>
-                        </div>
-
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                          <span className="font-mono-data" style={{ fontSize: 11.5, color: "#453f3d" }}>
-                            Cap: ${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"} Sepolia
-                          </span>
-                          <button
-                            type="button"
-                            className="btn-pill-dark"
-                            style={{ padding: "8px 16px", fontSize: 13 }}
-                            disabled={startJobMutation.isPending}
-                            onClick={() => launchGoldenProtocol(proto.slug)}
-                          >
-                            {startJobMutation.isPending ? "Starting..." : "Launch Analysis"} <ArrowRight size={14} />
-                          </button>
-                        </div>
-                      </div>
+                      <Col xs={24} md={12} key={proto.slug}>
+                        <Card size="small" style={{ height: "100%" }}>
+                          <Space direction="vertical" size={10} style={{ width: "100%" }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                              <span className="liq-eyebrow">{proto.category}</span>
+                              <VerificationBadge status="VERIFIED" />
+                            </div>
+                            <Title level={4} style={{ margin: 0 }}>
+                              {proto.name}{" "}
+                              <Text type="secondary" style={{ fontWeight: 500, fontSize: 16 }}>
+                                ({proto.primaryToken.symbol})
+                              </Text>
+                            </Title>
+                            <Paragraph type="secondary" style={{ margin: 0, fontSize: 13.5 }}>
+                              {proto.description}
+                            </Paragraph>
+                            <Text copyable className="liq-mono" type="secondary" style={{ fontSize: 11.5 }}>
+                              {proto.primaryToken.contractAddress}
+                            </Text>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, paddingTop: 6 }}>
+                              <Text type="secondary" className="liq-mono" style={{ fontSize: 11.5 }}>
+                                Job Cap: ${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"} Sepolia
+                              </Text>
+                              <Button
+                                type="primary"
+                                icon={<PlayCircleOutlined />}
+                                loading={startJobMutation.isPending}
+                                onClick={() => launchGoldenProtocol(proto.slug)}
+                              >
+                                Launch {windowDays}D Analysis
+                              </Button>
+                            </div>
+                          </Space>
+                        </Card>
+                      </Col>
                     ))}
-                  </div>
+                  </Row>
                 ) : (
-                  <form
-                    onSubmit={launchCustomProtocol}
-                    style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}
+                  <Form
+                    form={customForm}
+                    layout="vertical"
+                    initialValues={{ networkSlug: "ethereum-mainnet" }}
+                    onFinish={handleCustomSubmit}
                   >
-                    <div>
-                      <label className="font-mono-eyebrow" style={{ display: "block", marginBottom: 6 }}>
-                        Protocol Name
-                      </label>
-                      <input
-                        className="dreelio-input"
-                        required
-                        placeholder="e.g. Lido Finance"
-                        value={customName}
-                        onChange={(e) => setCustomName(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label className="font-mono-eyebrow" style={{ display: "block", marginBottom: 6 }}>
-                        Token Symbol
-                      </label>
-                      <input
-                        className="dreelio-input"
-                        required
-                        placeholder="e.g. LDO"
-                        value={customSymbol}
-                        onChange={(e) => setCustomSymbol(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label className="font-mono-eyebrow" style={{ display: "block", marginBottom: 6 }}>
-                        Research Network (Read-Only)
-                      </label>
-                      <select
-                        className="dreelio-input"
-                        value={customNetwork}
-                        onChange={(e) => setCustomNetwork(e.target.value as typeof customNetwork)}
-                      >
-                        <option value="ethereum-mainnet">Ethereum Mainnet (eip155:1)</option>
-                        <option value="arbitrum-one">Arbitrum One (eip155:42161)</option>
-                        <option value="polygon-pos">Polygon PoS (eip155:137)</option>
-                      </select>
-                    </div>
-                    <div style={{ gridColumn: "1 / -1" }}>
-                      <label className="font-mono-eyebrow" style={{ display: "block", marginBottom: 6 }}>
-                        ERC-20 Token Contract Address (Validated &amp; Checksummed)
-                      </label>
-                      <input
-                        className="dreelio-input font-mono-data"
-                        required
-                        placeholder="0x5A98FcBEA516Cf06857215779Fd812CA3beF1B32"
-                        value={customAddress}
-                        onChange={(e) => setCustomAddress(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label className="font-mono-eyebrow" style={{ display: "block", marginBottom: 6 }}>
-                        DefiLlama Slug (Optional)
-                      </label>
-                      <input
-                        className="dreelio-input"
-                        placeholder="e.g. lido"
-                        value={customLlamaSlug}
-                        onChange={(e) => setCustomLlamaSlug(e.target.value)}
-                      />
-                    </div>
-                    <div style={{ display: "flex", alignItems: "flex-end" }}>
-                      <button
-                        type="submit"
-                        className="btn-pill-dark"
-                        style={{ width: "100%" }}
-                        disabled={startJobMutation.isPending}
-                      >
-                        Start Verified Research Job <ArrowRight size={14} />
-                      </button>
-                    </div>
-                  </form>
+                    <Row gutter={[14, 0]}>
+                      <Col xs={24} sm={12} md={8}>
+                        <Form.Item name="name" label="Protocol Name" rules={[{ required: true, min: 2 }]}>
+                          <Input placeholder="e.g. Lido DAO" />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={12} md={8}>
+                        <Form.Item name="tokenSymbol" label="Token Symbol" rules={[{ required: true }]}>
+                          <Input placeholder="e.g. LDO" />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={8}>
+                        <Form.Item name="networkSlug" label="Research Network (Read-Only)">
+                          <Select
+                            options={[
+                              { value: "ethereum-mainnet", label: "Ethereum Mainnet (eip155:1)" },
+                              { value: "arbitrum-one", label: "Arbitrum One (eip155:42161)" },
+                              { value: "polygon-pos", label: "Polygon PoS (eip155:137)" },
+                            ]}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={16}>
+                        <Form.Item
+                          name="tokenContractAddress"
+                          label="ERC-20 Token Contract Address (EIP-55 Validated)"
+                          rules={[
+                            { required: true },
+                            {
+                              pattern: /^0x[a-fA-F0-9]{40}$/,
+                              message: "Must be a valid 0x-prefixed 40-hex-char EVM address",
+                            },
+                          ]}
+                        >
+                          <Input className="liq-mono" placeholder="0x5A98FcBEA516Cf06857215779Fd812CA3beF1B32" />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={8}>
+                        <Form.Item name="defillamaSlug" label="DefiLlama Slug (Optional)">
+                          <Input placeholder="e.g. lido" />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                    <Button type="primary" htmlType="submit" icon={<PlayCircleOutlined />} loading={startJobMutation.isPending}>
+                      Start Verified Research Job
+                    </Button>
+                  </Form>
                 )}
 
                 {customError && (
-                  <div
-                    style={{
-                      marginTop: 12,
-                      padding: 12,
-                      borderRadius: 12,
-                      background: "rgba(201, 80, 46, 0.08)",
-                      border: "1px solid rgba(201, 80, 46, 0.3)",
-                      color: "#c9502e",
-                      fontSize: 13,
-                    }}
-                  >
-                    {customError}
-                  </div>
+                  <Alert style={{ marginTop: 14 }} type="error" showIcon message={customError} />
                 )}
+              </Card>
 
-                {/* Bottom Telemetry Bar inside Hero Card */}
-                <div
-                  style={{
-                    marginTop: 18,
-                    paddingTop: 14,
-                    borderTop: "1px solid #efeae6",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: 12,
-                    fontSize: 12,
-                    color: "#757170",
-                  }}
-                >
-                  <div className="font-mono-data">
-                    Telegraph Epoch: <strong>#{catalogQuery.data?.epoch?.current_epoch ?? "…"}</strong> •{" "}
-                    {catalogQuery.data?.totalCanonicalIntents ?? 136} Canonical Intents Live
-                  </div>
-                  <div className="font-mono-data">
-                    24H Platform Spend: <strong>${health?.spendGuardrails.rolling24hSpentUsd ?? "0.000000"}</strong> / $
-                    {health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"} cap • Credentials:{" "}
-                    <strong>{health?.settlementLayer.credentialsConfigured ? "CONFIGURED" : "DRY-RUN PROBE (ADD .env)"}</strong>
-                  </div>
-                </div>
-              </div>
-            </section>
+              {/* Recent Research Jobs Table */}
+              {jobs.length > 0 && (
+                <Card title="Recent Research Investigations" styles={{ body: { padding: 0 } }}>
+                  <Table<ResearchJobSummary>
+                    rowKey="id"
+                    columns={recentJobColumns}
+                    dataSource={jobs.slice(0, 10)}
+                    pagination={false}
+                    scroll={{ x: "max-content" }}
+                    size="middle"
+                  />
+                </Card>
+              )}
 
-            {/* Recent Research Jobs */}
-            {jobs.length > 0 && (
-              <section className="dreelio-card" style={{ overflow: "hidden" }}>
-                <div style={{ padding: "18px 22px", borderBottom: "1px solid #e4e2e2", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div>
-                    <div className="font-mono-eyebrow" style={{ marginBottom: 4 }}>
-                      RECENT INVESTIGATIONS
-                    </div>
-                    <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Research Jobs &amp; Live State Machine</h3>
-                  </div>
-                </div>
-                <div style={{ overflowX: "auto" }}>
-                  <table className="dreelio-table">
-                    <thead>
-                      <tr>
-                        <th>Protocol</th>
-                        <th>Status</th>
-                        <th>Pinned Block</th>
-                        <th style={{ textAlign: "right" }}>Sepolia Spend</th>
-                        <th>Gaps</th>
-                        <th style={{ textAlign: "right" }}>Workspace</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {jobs.slice(0, 8).map((j) => (
-                        <tr key={j.id}>
-                          <td>
-                            <strong>{j.protocol.name}</strong>{" "}
-                            <span style={{ color: "#757170" }}>({j.protocol.tokenSymbol})</span>
-                          </td>
-                          <td>
-                            <JobStatusBadge status={j.status} />
-                          </td>
-                          <td className="font-mono-data">{j.pinnedMainnetBlock ? `#${j.pinnedMainnetBlock}` : "…"}</td>
-                          <td className="tabular-nums font-mono-data" style={{ textAlign: "right" }}>
-                            ${Number(j.totalSpentUsd).toFixed(4)}
-                          </td>
-                          <td className="font-mono-data">{j.gaps.length}</td>
-                          <td style={{ textAlign: "right" }}>
-                            <button
-                              type="button"
-                              className="btn-pill-dark"
-                              style={{ padding: "6px 14px", fontSize: 12 }}
-                              onClick={() => {
-                                setActiveJobId(j.id);
-                                setSection("workspace");
-                              }}
-                            >
-                              Open Workspace
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            )}
+              {/* Architecture Guarantees Grid */}
+              <Row gutter={[14, 14]}>
+                {[
+                  {
+                    eyebrow: "STRICT NETWORK SEPARATION",
+                    title: "Sepolia Escrow × Mainnet RO",
+                    desc: "Telegraph payments settle strictly on Ethereum Sepolia (11155111). Base Sepolia fallback is rejected in code. Supply & proxy audits read Ethereum Mainnet (1).",
+                  },
+                  {
+                    eyebrow: "BOUNDED AUTONOMY",
+                    title: "SHA-256 Idempotent Spend Caps",
+                    desc: "Transactional Payment Controller enforces MAX_JOB_BUDGET_USD, rolling 24H limits, and releases reservations on failures with zero double-spend.",
+                  },
+                  {
+                    eyebrow: "ZERO FLOAT DRIFT",
+                    title: "Deterministic decimal.js Math",
+                    desc: "All fees, take rates, growth deltas, and 6/8/18-decimal token supplies are calculated deterministically; missing figures stay UNAVAILABLE.",
+                  },
+                  {
+                    eyebrow: "TRUE CORROBORATION",
+                    title: "Operator-Host Independence",
+                    desc: "Every EvidenceRecord tracks normalized operatorHost so two miners sharing infrastructure never inflate corroboration counts.",
+                  },
+                ].map((b) => (
+                  <Col xs={24} sm={12} xl={6} key={b.title}>
+                    <Card size="small" style={{ height: "100%" }}>
+                      <span className="liq-eyebrow">{b.eyebrow}</span>
+                      <Title level={5} style={{ margin: "6px 0 6px" }}>
+                        {b.title}
+                      </Title>
+                      <Paragraph type="secondary" style={{ margin: 0, fontSize: 13 }}>
+                        {b.desc}
+                      </Paragraph>
+                    </Card>
+                  </Col>
+                ))}
+              </Row>
+            </Space>
+          )}
 
-            {/* Dreelio 2 + 3 Warm Alabaster Bento Grid */}
-            <section style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div style={{ textAlign: "center" }}>
-                <div className="font-mono-eyebrow" style={{ marginBottom: 8 }}>
-                  INSTITUTIONAL ARCHITECTURE
-                </div>
-                <h2 style={{ margin: 0, fontSize: 36, fontWeight: 600, letterSpacing: "-0.03em" }}>
-                  Zero fabricated metrics. Auditable down to every receipt.
-                </h2>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
-                <div className="dreelio-bento" style={{ padding: 26 }}>
-                  <div className="font-mono-eyebrow" style={{ marginBottom: 8 }}>
-                    STRICT TWO-LAYER NETWORK BOUNDARY
-                  </div>
-                  <h3 style={{ margin: "0 0 8px", fontSize: 22, fontWeight: 600 }}>
-                    Sepolia Escrow Settlement × Mainnet Read-Only Verification
-                  </h3>
-                  <p style={{ margin: 0, fontSize: 14.5, color: "#453f3d", lineHeight: 1.6 }}>
-                    Telegraph micro-payments settle strictly on Ethereum Sepolia (<code className="font-mono-data">eip155:11155111</code>)
-                    via Ledger Diamond EIP-191 authorizations — Base Sepolia is never silently substituted. Protocol supply, decimals, and proxy
-                    implementations are read live from Ethereum Mainnet (<code className="font-mono-data">eip155:1</code>).
-                  </p>
-                </div>
-                <div className="dreelio-bento" style={{ padding: 26 }}>
-                  <div className="font-mono-eyebrow" style={{ marginBottom: 8 }}>
-                    BOUNDED AUTONOMY &amp; DOUBLE-SPEND PREVENTION
-                  </div>
-                  <h3 style={{ margin: "0 0 8px", fontSize: 22, fontWeight: 600 }}>
-                    Transactional Spend Guardrails &amp; SHA-256 Idempotency
-                  </h3>
-                  <p style={{ margin: 0, fontSize: 14.5, color: "#453f3d", lineHeight: 1.6 }}>
-                    Every paid Telegraph call passes through a deterministic backend Payment Controller enforcing{" "}
-                    <code className="font-mono-data">MAX_JOB_BUDGET_USD</code>, rolling 24h caps, and SHA-256 idempotency keys.
-                    Failed asks never bill escrow and automatically degrade into <code className="font-mono-data">COMPLETED_WITH_GAPS</code>.
-                  </p>
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
-                <div className="dreelio-bento" style={{ padding: 22 }}>
-                  <div className="font-mono-eyebrow" style={{ marginBottom: 6 }}>
-                    DECIMAL.JS PRECISION
-                  </div>
-                  <h4 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 600 }}>No Float Drift</h4>
-                  <p style={{ margin: 0, fontSize: 13.5, color: "#453f3d", lineHeight: 1.55 }}>
-                    6-decimal (USDC), 8-decimal (WBTC), and 18-decimal (UNI/AAVE) supplies and USD ratios are computed
-                    exclusively in <code className="font-mono-data">decimal.js</code>.
-                  </p>
-                </div>
-                <div className="dreelio-bento" style={{ padding: 22 }}>
-                  <div className="font-mono-eyebrow" style={{ marginBottom: 6 }}>
-                    OPERATOR INDEPENDENCE
-                  </div>
-                  <h4 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 600 }}>True Corroboration</h4>
-                  <p style={{ margin: 0, fontSize: 13.5, color: "#453f3d", lineHeight: 1.55 }}>
-                    Normalized <code className="font-mono-data">operatorHost</code> tracking prevents two miners operated by the same
-                    infrastructure from inflating corroboration counts.
-                  </p>
-                </div>
-                <div className="dreelio-bento" style={{ padding: 22 }}>
-                  <div className="font-mono-eyebrow" style={{ marginBottom: 6 }}>
-                    INSTITUTIONAL PDF EXPORT
-                  </div>
-                  <h4 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 600 }}>Audit-Ready Reports</h4>
-                  <p style={{ margin: 0, fontSize: 13.5, color: "#453f3d", lineHeight: 1.55 }}>
-                    Every research job compiles an executive summary, accounting disclosures, evidence receipts, and one-click PDF export.
-                  </p>
-                </div>
-              </div>
-            </section>
-          </>
-        )}
-
-        {/* ----------------------------------------------------------------- */}
-        {/* VIEW 2: PROTOCOL RESEARCH WORKSPACE (TIER 1 VERTICAL SLICE)       */}
-        {/* ----------------------------------------------------------------- */}
-        {section === "workspace" && (
-          <section style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {activeJobId ? (
+          {/* --------------------------------------------------------------- */}
+          {/* VIEW 2: PROTOCOL RESEARCH WORKSPACE                             */}
+          {/* --------------------------------------------------------------- */}
+          {section === "workspace" &&
+            (activeJobId ? (
               <WorkspaceTabs jobId={activeJobId} />
             ) : jobs[0] ? (
               <WorkspaceTabs jobId={jobs[0].id} />
             ) : (
-              <div className="dreelio-card" style={{ padding: 48, textAlign: "center" }}>
-                <div className="font-mono-eyebrow" style={{ marginBottom: 8 }}>
-                  NO ACTIVE RESEARCH JOB
-                </div>
-                <h2 style={{ margin: "0 0 12px", fontSize: 28, fontWeight: 600 }}>
-                  Launch a protocol investigation to open the workspace
-                </h2>
-                <p style={{ margin: "0 auto 22px", maxWidth: 500, color: "#453f3d" }}>
-                  Run Uniswap v3, Aave v3, or any custom EVM contract to watch live SSE agent planning, Mainnet verification, and Telegraph receipt capture.
-                </p>
-                <div style={{ display: "flex", justifyContent: "center", gap: 12 }}>
-                  <button type="button" className="btn-pill-dark" onClick={() => launchGoldenProtocol("uniswap-v3")}>
-                    Analyze Uniswap v3
-                  </button>
-                  <button type="button" className="btn-pill-light" onClick={() => launchGoldenProtocol("aave-v3")}>
-                    Analyze Aave v3
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
-        )}
+              <Card>
+                <Empty
+                  description="No active research job yet. Launch Uniswap v3 or Aave v3 to open the live workspace."
+                  style={{ paddingBlock: 32 }}
+                >
+                  <Space wrap>
+                    <Button type="primary" onClick={() => launchGoldenProtocol("uniswap-v3")}>
+                      Analyze Uniswap v3
+                    </Button>
+                    <Button onClick={() => launchGoldenProtocol("aave-v3")}>Analyze Aave v3</Button>
+                  </Space>
+                </Empty>
+              </Card>
+            ))}
 
-        {/* ----------------------------------------------------------------- */}
-        {/* VIEW 3: PROTOCOL DISCOVERY DIRECTORY (TIER 2)                     */}
-        {/* ----------------------------------------------------------------- */}
-        {section === "discovery" && (
-          <section className="dreelio-card" style={{ padding: 26, display: "flex", flexDirection: "column", gap: 20 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
-              <div>
-                <div className="font-mono-eyebrow" style={{ marginBottom: 4 }}>
-                  PROTOCOL DISCOVERY DIRECTORY
+          {/* --------------------------------------------------------------- */}
+          {/* VIEW 3: PROTOCOL DISCOVERY DIRECTORY                            */}
+          {/* --------------------------------------------------------------- */}
+          {section === "discovery" && (
+            <Card
+              title={
+                <div>
+                  <div className="liq-eyebrow">PROTOCOL DISCOVERY DIRECTORY</div>
+                  <Title level={4} style={{ margin: "2px 0 0" }}>
+                    Golden-Path &amp; Onboarded Protocols
+                  </Title>
                 </div>
-                <h2 style={{ margin: 0, fontSize: 26, fontWeight: 600 }}>
-                  Verified Golden-Path &amp; Onboarded Protocols
-                </h2>
-              </div>
-              <div style={{ position: "relative", width: "min(340px, 100%)" }}>
-                <Search
-                  size={15}
-                  color="#757170"
-                  style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)" }}
-                />
-                <input
-                  className="dreelio-input"
-                  style={{ paddingLeft: 38 }}
-                  placeholder="Search by protocol, token, or 0x address..."
+              }
+              extra={
+                <Input
+                  prefix={<SearchOutlined />}
+                  placeholder="Filter protocol, symbol, 0x..."
                   value={discoveryQuery}
                   onChange={(e) => setDiscoveryQuery(e.target.value)}
+                  style={{ width: isDesktop ? 280 : "100%" }}
+                  allowClear
                 />
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", gap: 14 }}>
-              {protocols.map((p) => (
-                <div key={p.slug} className="dreelio-inner" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span className="font-mono-eyebrow">{p.category}</span>
-                    {p.isGoldenPath && <VerificationBadge status="VERIFIED" />}
-                  </div>
-                  <h3 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
-                    {p.name} <span style={{ color: "#757170" }}>({p.primaryToken.symbol})</span>
-                  </h3>
-                  <p style={{ margin: 0, fontSize: 13.5, color: "#453f3d" }}>{p.description}</p>
-                  <div className="font-mono-data" style={{ fontSize: 11, color: "#757170" }}>
-                    {p.networkSlug} • {p.primaryToken.contractAddress}
-                  </div>
-                  <div style={{ marginTop: 6 }}>
-                    <button
-                      type="button"
-                      className="btn-pill-dark"
-                      style={{ padding: "8px 16px", fontSize: 12.5 }}
-                      onClick={() => launchGoldenProtocol(p.slug)}
-                    >
-                      <Compass size={13} /> Run Research Job
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* ----------------------------------------------------------------- */}
-        {/* VIEW 4: TELEGRAPH ACTIVITY, RECEIPTS & LIVE CATALOG (TIER 1 & 2)  */}
-        {/* ----------------------------------------------------------------- */}
-        {section === "telegraph" && (
-          <section style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-            <div className="dreelio-card" style={{ padding: 24 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
-                <div>
-                  <div className="font-mono-eyebrow" style={{ marginBottom: 4 }}>
-                    LIVE TELEGRAPH NETWORK CATALOG (devnode.telegraphprotocol.com)
-                  </div>
-                  <h2 style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>
-                    Verified Canonical Crypto Intelligence Intents
-                  </h2>
-                </div>
-                <span className="font-mono-data" style={{ fontSize: 12, color: "#0ea158", fontWeight: 600 }}>
-                  Epoch #{catalogQuery.data?.epoch?.current_epoch ?? "…"} • Next in{" "}
-                  {catalogQuery.data?.epoch?.time_until_next_epoch ?? "…"}
-                </span>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: 12 }}>
-                {(catalogQuery.data?.coreIntents ?? []).map((intent) => (
-                  <div key={intent.intent_id} className="dreelio-inner" style={{ padding: 14 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                      <span className="font-mono-data" style={{ fontSize: 12, fontWeight: 600 }}>
-                        {intent.intent_id}
-                      </span>
-                      <VerificationBadge status={intent.lifecycle_state === "active" ? "VERIFIED" : "UNAVAILABLE"} />
-                    </div>
-                    <div className="font-mono-data" style={{ fontSize: 11, color: "#757170", marginBottom: 6 }}>
-                      Miners: {intent.miner_count} • Class: {intent.class}
-                    </div>
-                    <div style={{ fontSize: 12.5, color: "#453f3d", lineHeight: 1.45 }}>
-                      {intent.description.slice(0, 140)}…
-                    </div>
-                  </div>
+              }
+            >
+              <Row gutter={[16, 16]}>
+                {protocols.map((p) => (
+                  <Col xs={24} md={12} lg={8} key={p.slug}>
+                    <Card size="small" style={{ height: "100%" }}>
+                      <Space direction="vertical" size={8} style={{ width: "100%" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <span className="liq-eyebrow">{p.category}</span>
+                          {p.isGoldenPath && <VerificationBadge status="VERIFIED" />}
+                        </div>
+                        <Title level={5} style={{ margin: 0 }}>
+                          {p.name} <Text type="secondary">({p.primaryToken.symbol})</Text>
+                        </Title>
+                        <Paragraph type="secondary" style={{ margin: 0, fontSize: 13 }}>
+                          {p.description}
+                        </Paragraph>
+                        <Text className="liq-mono" type="secondary" style={{ fontSize: 11, wordBreak: "break-all" }}>
+                          {p.networkSlug} • {p.primaryToken.contractAddress}
+                        </Text>
+                        <Button
+                          type="primary"
+                          size="small"
+                          icon={<PlayCircleOutlined />}
+                          onClick={() => launchGoldenProtocol(p.slug)}
+                        >
+                          Run Research Job
+                        </Button>
+                      </Space>
+                    </Card>
+                  </Col>
                 ))}
-              </div>
-            </div>
+              </Row>
+            </Card>
+          )}
 
-            <div className="dreelio-card" style={{ overflow: "hidden" }}>
-              <div style={{ padding: "18px 22px", borderBottom: "1px solid #e4e2e2" }}>
-                <div className="font-mono-eyebrow" style={{ marginBottom: 4 }}>
-                  REAL MACHINE-TO-MACHINE ACTIVITY LOG (ZERO FABRICATED ROWS)
-                </div>
-                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
-                  Platform Telegraph Requests &amp; Sepolia Escrow Receipts ({telegraphActQuery.data?.count ?? 0})
-                </h3>
-              </div>
-              {(telegraphActQuery.data?.activity.length ?? 0) === 0 ? (
-                <div style={{ padding: 36, textAlign: "center", color: "#757170", fontSize: 14 }}>
-                  No Telegraph requests have been executed in this session yet. Launch a protocol analysis to observe real requests and receipts.
-                </div>
+          {/* --------------------------------------------------------------- */}
+          {/* VIEW 4: TELEGRAPH LIVE CATALOG & GLOBAL RECEIPTS                */}
+          {/* --------------------------------------------------------------- */}
+          {section === "telegraph" && (
+            <Space direction="vertical" size={18} style={{ width: "100%" }}>
+              <Card
+                title={
+                  <div>
+                    <div className="liq-eyebrow">LIVE TELEGRAPH NETWORK (devnode.telegraphprotocol.com)</div>
+                    <Title level={4} style={{ margin: "2px 0 0" }}>
+                      Active Canonical Crypto Intelligence Intents
+                    </Title>
+                  </div>
+                }
+                extra={
+                  <Tag color="success" className="liq-mono">
+                    Epoch #{catalogQuery.data?.epoch?.current_epoch ?? "…"} • Next in{" "}
+                    {catalogQuery.data?.epoch?.time_until_next_epoch ?? "…"}
+                  </Tag>
+                }
+              >
+                <Row gutter={[14, 14]}>
+                  {(catalogQuery.data?.coreIntents ?? []).map((intent) => (
+                    <Col xs={24} md={12} lg={8} key={intent.intent_id}>
+                      <Card size="small" style={{ height: "100%" }}>
+                        <Space direction="vertical" size={6} style={{ width: "100%" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <Text strong className="liq-mono" style={{ fontSize: 12 }}>
+                              {intent.intent_id}
+                            </Text>
+                            <VerificationBadge status={intent.lifecycle_state === "active" ? "VERIFIED" : "UNAVAILABLE"} />
+                          </div>
+                          <Text type="secondary" className="liq-mono" style={{ fontSize: 11 }}>
+                            Miners: {intent.miner_count} • Class: {intent.class}
+                          </Text>
+                          <Paragraph type="secondary" ellipsis={{ rows: 3 }} style={{ margin: 0, fontSize: 12.5 }}>
+                            {intent.description}
+                          </Paragraph>
+                        </Space>
+                      </Card>
+                    </Col>
+                  ))}
+                </Row>
+              </Card>
+
+              <Card
+                title={`Platform Telegraph Requests & Sepolia Receipts (${telegraphActQuery.data?.count ?? 0})`}
+                styles={{ body: { padding: 0 } }}
+              >
+                {(telegraphActQuery.data?.activity.length ?? 0) === 0 ? (
+                  <div style={{ padding: 36 }}>
+                    <Empty description="No Telegraph requests executed in this session yet (zero fabricated records)." />
+                  </div>
+                ) : (
+                  <Table<TelegraphActivityRow>
+                    rowKey="id"
+                    columns={globalTelegraphColumns}
+                    dataSource={telegraphActQuery.data?.activity ?? []}
+                    pagination={{ pageSize: 12 }}
+                    scroll={{ x: "max-content" }}
+                    size="middle"
+                  />
+                )}
+              </Card>
+            </Space>
+          )}
+
+          {/* --------------------------------------------------------------- */}
+          {/* VIEW 5: RESEARCH REPORTS & PDF ARCHIVE                          */}
+          {/* --------------------------------------------------------------- */}
+          {section === "reports" && (
+            <Card title="Institutional Research Reports & PDF Archive">
+              {jobs.filter((j) => j.status === "COMPLETED" || j.status === "COMPLETED_WITH_GAPS").length === 0 ? (
+                <Empty description="Run a research job first to generate a downloadable institutional PDF report." />
               ) : (
-                <div style={{ overflowX: "auto" }}>
-                  <table className="dreelio-table">
-                    <thead>
-                      <tr>
-                        <th>Timestamp (UTC)</th>
-                        <th>Protocol</th>
-                        <th>Intent</th>
-                        <th>Status</th>
-                        <th style={{ textAlign: "right" }}>Billed USD</th>
-                        <th>Receipt / Reason</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(telegraphActQuery.data?.activity ?? []).map((row) => (
-                        <tr key={row.id}>
-                          <td className="font-mono-data" style={{ fontSize: 11.5 }}>
-                            {row.timestamp.slice(0, 19).replace("T", " ")}
-                          </td>
-                          <td style={{ fontWeight: 600 }}>{row.protocolName}</td>
-                          <td className="font-mono-data" style={{ fontSize: 11.5 }}>{row.intentId}</td>
-                          <td>
-                            <VerificationBadge
-                              status={
-                                row.status === "SUCCEEDED"
-                                  ? "VERIFIED"
-                                  : row.status === "DRY_RUN"
-                                    ? "REPORTED"
-                                    : "UNAVAILABLE"
-                              }
-                            />
-                          </td>
-                          <td className="tabular-nums font-mono-data" style={{ textAlign: "right" }}>
-                            ${Number(row.billedUsd).toFixed(4)}
-                          </td>
-                          <td className="font-mono-data" style={{ fontSize: 11.5, color: "#453f3d" }}>
-                            {row.receiptHash ?? row.errorMessage ?? "Unbilled"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* ----------------------------------------------------------------- */}
-        {/* VIEW 5: STANDALONE RESEARCH REPORTS & PDF CENTER (TIER 2)         */}
-        {/* ----------------------------------------------------------------- */}
-        {section === "reports" && (
-          <section className="dreelio-card" style={{ padding: 26 }}>
-            <div className="font-mono-eyebrow" style={{ marginBottom: 4 }}>
-              INSTITUTIONAL RESEARCH REPORTS &amp; PDF ARCHIVE
-            </div>
-            <h2 style={{ margin: "0 0 18px", fontSize: 26, fontWeight: 600 }}>
-              Generated Financial Intelligence Reports
-            </h2>
-            {jobs.filter((j) => j.status === "COMPLETED" || j.status === "COMPLETED_WITH_GAPS").length === 0 ? (
-              <div className="dreelio-inner" style={{ padding: 32, textAlign: "center", color: "#757170" }}>
-                Run a protocol research job first to generate an institutional report with downloadable PDF export.
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                {jobs
-                  .filter((j) => j.status === "COMPLETED" || j.status === "COMPLETED_WITH_GAPS")
-                  .map((j) => (
-                    <div
-                      key={j.id}
-                      className="dreelio-inner"
-                      style={{
-                        padding: 18,
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                        gap: 12,
-                      }}
-                    >
-                      <div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-                          <FileText size={16} color="#1a1615" />
-                          <strong style={{ fontSize: 16 }}>
-                            {j.protocol.name} ({j.protocol.tokenSymbol}) — {j.windowDays}D Report
-                          </strong>
-                          <JobStatusBadge status={j.status} />
-                        </div>
-                        <div className="font-mono-data" style={{ fontSize: 11.5, color: "#757170" }}>
-                          Job #{j.id.slice(0, 8)} • Completed {j.completedAt?.slice(0, 19).replace("T", " ")} UTC • Block #
-                          {j.pinnedMainnetBlock ?? "n/a"}
-                        </div>
-                      </div>
-                      <div style={{ display: "flex", gap: 8 }}>
-                        <button
-                          type="button"
-                          className="btn-pill-light"
-                          style={{ padding: "8px 14px", fontSize: 12.5 }}
+                <List
+                  itemLayout="horizontal"
+                  dataSource={jobs.filter((j) => j.status === "COMPLETED" || j.status === "COMPLETED_WITH_GAPS")}
+                  renderItem={(j) => (
+                    <List.Item
+                      actions={[
+                        <Button
+                          key="open"
+                          size="small"
                           onClick={() => {
                             setActiveJobId(j.id);
                             setSection("workspace");
                           }}
                         >
-                          Open Report
-                        </button>
-                        <a
+                          Open
+                        </Button>,
+                        <Button
+                          key="pdf"
+                          type="primary"
+                          size="small"
+                          icon={<DownloadOutlined />}
                           href={apiClient.getReportPdfUrl(j.id)}
                           target="_blank"
-                          rel="noreferrer"
-                          className="btn-pill-dark"
-                          style={{ padding: "8px 14px", fontSize: 12.5, textDecoration: "none" }}
                         >
-                          <Download size={13} /> Download PDF
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            )}
-          </section>
-        )}
+                          PDF
+                        </Button>,
+                      ]}
+                    >
+                      <List.Item.Meta
+                        avatar={<FileTextOutlined style={{ fontSize: 22 }} />}
+                        title={
+                          <Space wrap>
+                            <Text strong>
+                              {j.protocol.name} ({j.protocol.tokenSymbol}) — {j.windowDays}D Report
+                            </Text>
+                            <JobStatusBadge status={j.status} />
+                          </Space>
+                        }
+                        description={
+                          <Text type="secondary" className="liq-mono" style={{ fontSize: 11.5 }}>
+                            Job #{j.id.slice(0, 8)} • Completed {j.completedAt?.slice(0, 19).replace("T", " ")} UTC • Block #
+                            {j.pinnedMainnetBlock ?? "n/a"}
+                          </Text>
+                        }
+                      />
+                    </List.Item>
+                  )}
+                />
+              )}
+            </Card>
+          )}
 
-        {/* ----------------------------------------------------------------- */}
-        {/* VIEW 6: APPLICATION SETTINGS, GUARDRAILS & REVIEWER AUTH (TIER 2) */}
-        {/* ----------------------------------------------------------------- */}
-        {section === "settings" && (
-          <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 18 }}>
-            <div className="dreelio-card" style={{ padding: 24 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                <Settings size={16} color="#614a44" />
-                <span className="font-mono-eyebrow">SPEND CONTROLLER GUARDRAILS</span>
-              </div>
-              <h3 style={{ margin: "0 0 14px", fontSize: 20, fontWeight: 600 }}>Backend-Enforced Budget Limits</h3>
-              <div className="font-mono-data" style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13 }}>
-                <SettingRow label="MAX_JOB_BUDGET_USD" value={`$${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"}`} />
-                <SettingRow label="MAX_DAILY_BUDGET_USD" value={`$${health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"}`} />
-                <SettingRow
-                  label="MAX_TELEGRAPH_CALLS_PER_JOB"
-                  value={String(health?.spendGuardrails.maxTelegraphCallsPerJob ?? 6)}
-                />
-                <SettingRow
-                  label="ROLLING 24H SPENT"
-                  value={`$${health?.spendGuardrails.rolling24hSpentUsd ?? "0.000000"}`}
-                />
-                <SettingRow
-                  label="TELEGRAPH_DRY_RUN"
-                  value={String(health?.settlementLayer.dryRunDefault ?? false)}
-                />
-              </div>
-            </div>
+          {/* --------------------------------------------------------------- */}
+          {/* VIEW 6: APPLICATION SETTINGS, GUARDRAILS & REVIEWER AUTH        */}
+          {/* --------------------------------------------------------------- */}
+          {section === "settings" && (
+            <Row gutter={[16, 16]}>
+              <Col xs={24} lg={12}>
+                <Card title="Backend Spend Controller Guardrails">
+                  <Descriptions bordered size="small" column={1}>
+                    <Descriptions.Item label="MAX_JOB_BUDGET_USD">
+                      <Text strong className="liq-mono">
+                        ${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"}
+                      </Text>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="MAX_DAILY_BUDGET_USD">
+                      <Text strong className="liq-mono">
+                        ${health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"}
+                      </Text>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="MAX_TELEGRAPH_CALLS_PER_JOB">
+                      <Text strong className="liq-mono">
+                        {health?.spendGuardrails.maxTelegraphCallsPerJob ?? 6}
+                      </Text>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Rolling 24H Spent">
+                      <Text strong className="liq-mono">
+                        ${health?.spendGuardrails.rolling24hSpentUsd ?? "0.000000"}
+                      </Text>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="TELEGRAPH_DRY_RUN">
+                      <Tag className="liq-mono">{String(health?.settlementLayer.dryRunDefault ?? false)}</Tag>
+                    </Descriptions.Item>
+                  </Descriptions>
+                </Card>
+              </Col>
 
-            <div className="dreelio-card" style={{ padding: 24 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                <Layers size={16} color="#614a44" />
-                <span className="font-mono-eyebrow">NETWORK BOUNDARIES &amp; REVIEWER AUTH</span>
-              </div>
-              <h3 style={{ margin: "0 0 14px", fontSize: 20, fontWeight: 600 }}>Settlement vs. Research Isolation</h3>
-              <div className="font-mono-data" style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13 }}>
-                <SettingRow
-                  label="Settlement Layer"
-                  value={`${health?.settlementLayer.network ?? "Ethereum Sepolia"} (${health?.settlementLayer.caip2Id ?? "eip155:11155111"})`}
-                />
-                <SettingRow
-                  label="Escrow Diamond"
-                  value={health?.settlementLayer.escrowContract ?? "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b"}
-                />
-                <SettingRow
-                  label="Research Read Layer"
-                  value={`${health?.researchLayer.network ?? "Ethereum Mainnet"} (${health?.researchLayer.mode ?? "READ_ONLY"})`}
-                />
-                <SettingRow
-                  label="Credentials Ready"
-                  value={health?.settlementLayer.credentialsConfigured ? "YES (LIVE PAID)" : "NO (DRY-RUN ONLY)"}
-                />
-                <SettingRow
-                  label="DEMO_BYPASS_AUTH"
-                  value={
-                    authQuery.data?.reviewerBypass
-                      ? `ENABLED (${authQuery.data.user?.displayName ?? "Reviewer"})`
-                      : "DISABLED"
-                  }
-                />
-              </div>
-              <div
-                className="dreelio-inner"
-                style={{ marginTop: 14, padding: 12, fontSize: 12, color: "#453f3d", display: "flex", gap: 8, alignItems: "flex-start" }}
-              >
-                <Lock size={14} color="#614a44" style={{ flexShrink: 0, marginTop: 2 }} />
-                All private keys and Telegraph API keys remain strictly server-side in environment variables. Users are never asked for wallet private keys.
-              </div>
-            </div>
-          </section>
-        )}
-      </main>
+              <Col xs={24} lg={12}>
+                <Card title="Network Separation & Reviewer Authentication">
+                  <Space direction="vertical" size={14} style={{ width: "100%" }}>
+                    <Descriptions bordered size="small" column={1}>
+                      <Descriptions.Item label="Settlement Layer">
+                        <Text strong className="liq-mono">
+                          {health?.settlementLayer.network ?? "Ethereum Sepolia"} ({health?.settlementLayer.caip2Id ?? "eip155:11155111"})
+                        </Text>
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Ledger Diamond">
+                        <Text copyable className="liq-mono" style={{ fontSize: 12 }}>
+                          {health?.settlementLayer.escrowContract ?? "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b"}
+                        </Text>
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Research Read Layer">
+                        <Text strong className="liq-mono">
+                          {health?.researchLayer.network ?? "Ethereum Mainnet"} ({health?.researchLayer.mode ?? "READ_ONLY"})
+                        </Text>
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Telegraph Credentials">
+                        <VerificationBadge
+                          status={health?.settlementLayer.credentialsConfigured ? "VERIFIED" : "UNAVAILABLE"}
+                        />
+                      </Descriptions.Item>
+                      <Descriptions.Item label="DEMO_BYPASS_AUTH">
+                        <Tag color="success" className="liq-mono">
+                          {authQuery.data?.reviewerBypass
+                            ? `ENABLED (${authQuery.data.user?.displayName ?? "Reviewer"})`
+                            : "DISABLED"}
+                        </Tag>
+                      </Descriptions.Item>
+                    </Descriptions>
+                    <Alert
+                      type="info"
+                      showIcon
+                      icon={<LockOutlined />}
+                      message="Server-Side Key Isolation"
+                      description="Private keys and Telegraph API keys remain strictly server-side in environment variables. End-users are never asked for private wallet keys."
+                    />
+                  </Space>
+                </Card>
+              </Col>
+            </Row>
+          )}
+        </Content>
 
-      {/* =================================================================== */}
-      {/* DREELIO ROUNDED FROSTED-GLASS FOOTER OVER SKY CANVAS                */}
-      {/* =================================================================== */}
-      <footer
-        className="dreelio-footer-glass"
-        style={{
-          maxWidth: 1240,
-          width: "calc(100% - 32px)",
-          margin: "0 auto 28px",
-          padding: "24px 28px",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 14,
-          fontSize: 13,
-          color: "#453f3d",
-        }}
+        <Footer style={{ textAlign: "center", paddingBlock: 18, borderTop: "1px solid var(--liq-border)" }}>
+          <Space wrap split={<Divider type="vertical" />} style={{ fontSize: 12.5, color: "var(--liq-ink-muted)" }}>
+            <Text strong>LedgerIQ</Text>
+            <span>Evidence-Backed Crypto Financial Intelligence</span>
+            <span className="liq-mono">Settlement: Sepolia (11155111) | Research: Mainnet RO (1)</span>
+          </Space>
+        </Footer>
+      </Layout>
+
+      {/* Global ⌘K Command Palette Modal */}
+      <Modal
+        open={cmdOpen}
+        onCancel={() => setCmdOpen(false)}
+        footer={null}
+        title={
+          <Space>
+            <AppstoreOutlined />
+            <span>LedgerIQ Command Palette</span>
+          </Space>
+        }
+        width={560}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Receipt size={16} color="#1a1615" />
-          <strong>VeriLedger</strong>
-          <span style={{ color: "#757170" }}>• Evidence-Backed Crypto Financial Intelligence Platform</span>
-        </div>
-        <div className="font-mono-data" style={{ fontSize: 11.5, color: "#614a44" }}>
-          Settlement: Ethereum Sepolia (eip155:11155111) | Research: Mainnet Read-Only (eip155:1)
-        </div>
-      </footer>
-    </div>
-  );
-}
-
-function SettingRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div
-      className="dreelio-inner"
-      style={{
-        padding: "10px 12px",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 12,
-      }}
-    >
-      <span style={{ color: "#757170", fontSize: 11.5 }}>{label}</span>
-      <span style={{ color: "#1a1615", fontWeight: 600, wordBreak: "break-all", textAlign: "right" }}>{value}</span>
-    </div>
+        <Input
+          autoFocus
+          size="large"
+          prefix={<SearchOutlined />}
+          placeholder="Type a protocol (Uniswap, Aave), view, or 'theme'..."
+          value={cmdSearch}
+          onChange={(e) => setCmdSearch(e.target.value)}
+          style={{ marginBottom: 14 }}
+        />
+        <List
+          size="small"
+          bordered
+          dataSource={commandItems}
+          renderItem={(item) => (
+            <List.Item
+              onClick={item.action}
+              style={{ cursor: "pointer" }}
+              extra={<Tag className="liq-mono">{item.tag}</Tag>}
+            >
+              <List.Item.Meta
+                avatar={<BulbOutlined />}
+                title={<Text strong>{item.title}</Text>}
+                description={<Text type="secondary" style={{ fontSize: 12 }}>{item.subtitle}</Text>}
+              />
+            </List.Item>
+          )}
+        />
+      </Modal>
+    </Layout>
   );
 }
