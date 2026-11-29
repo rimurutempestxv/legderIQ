@@ -1,8 +1,6 @@
-# VeriLedger — Evidence-Backed Crypto Financial Intelligence Platform
+# LedgerIQ —> Evidence-Backed Crypto Financial Intelligence Platform
 
-An institutional-grade cryptocurrency financial intelligence platform powered by **Telegraph Protocol** (Ethereum Sepolia escrow settlement), **read-only Ethereum Mainnet `viem` verification**, **DefiLlama & CoinGecko baselines**, and **100% deterministic `decimal.js` financial accounting**, designed with a warm-minimalist **"Atmospheric Light"** UI inspired by [Dreelio](https://dreelio.framer.website).
-
----
+An institutional-grade cryptocurrency financial intelligence platform powered by **Telegraph Protocol** (Ethereum Sepolia escrow settlement), **read-only Ethereum Mainnet `viem` verification**, **DefiLlama & CoinGecko baselines**, and **100% deterministic `decimal.js` financial accounting**
 
 ## Key Capabilities
 
