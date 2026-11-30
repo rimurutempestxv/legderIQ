@@ -62,6 +62,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/icon-button-utils/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { MagicCard } from "@/registry/magicui/magic-card";
 import LiquidGlassExpandableSidebar, {
   type GlassNavGroup,
   type GlassNavItem,
@@ -625,97 +626,110 @@ export function PlatformApp() {
           {section === "overview" && (
             <Space direction="vertical" size={22} style={{ width: "100%" }}>
               {/* Institutional Hero Banner */}
-              <Card className="liq-hero-card">
-                <Row gutter={[24, 24]} align="middle">
-                  <Col xs={24} lg={15}>
-                    <Space size={8} wrap style={{ marginBottom: 12 }}>
-                      <Tag color="processing" icon={<ThunderboltOutlined />} className="liq-mono">
-                        TELEGRAPH PROTOCOL • EPOCH #{catalogQuery.data?.epoch?.current_epoch ?? "…"}
-                      </Tag>
-                      <Tag className="liq-mono">
-                        {catalogQuery.data?.totalCanonicalIntents ?? 136} CANONICAL INTENTS
-                      </Tag>
-                    </Space>
-                    <Title
-                      level={1}
-                      style={{
-                        margin: "0 0 12px",
-                        fontSize: isDesktop ? 40 : 28,
-                        lineHeight: 1.15,
-                        letterSpacing: "-0.03em",
-                      }}
-                    >
-                      Evidence-backed crypto financial intelligence.
-                    </Title>
-                    <Paragraph style={{ fontSize: 15.5, color: "var(--liq-ink-secondary)", maxWidth: 640, marginBottom: 20 }}>
-                      Generate deterministic <Text code>decimal.js</Text> token income statements combining autonomous{" "}
-                      <strong>Telegraph Protocol</strong> intelligence (Ethereum Sepolia escrow), live read-only{" "}
-                      <strong>Ethereum Mainnet</strong> <Text code>viem</Text> supply &amp; proxy audits, and DefiLlama / CoinGecko baselines.
-                    </Paragraph>
-                    <Space wrap size={10}>
-                      <Button
-                        variant="default"
-                        size="lg"
-                        loading={startJobMutation.isPending}
-                        onClick={() => launchGoldenProtocol("uniswap-v3")}
+              <MagicCard
+                className="liq-magic-card--hero"
+                radius={16}
+                gradientSize={320}
+                gradientColor={mode === "dark" ? "rgba(59, 130, 246, 0.14)" : "#D9D9D955"}
+              >
+                <Card className="liq-magic-inner-card">
+                  <Row gutter={[24, 24]} align="middle">
+                    <Col xs={24} lg={15}>
+                      <Space size={8} wrap style={{ marginBottom: 12 }}>
+                        <Tag color="processing" icon={<ThunderboltOutlined />} className="liq-mono">
+                          TELEGRAPH PROTOCOL • EPOCH #{catalogQuery.data?.epoch?.current_epoch ?? "…"}
+                        </Tag>
+                        <Tag className="liq-mono">
+                          {catalogQuery.data?.totalCanonicalIntents ?? 136} CANONICAL INTENTS
+                        </Tag>
+                      </Space>
+                      <Title
+                        level={1}
+                        style={{
+                          margin: "0 0 12px",
+                          fontSize: isDesktop ? 40 : 28,
+                          lineHeight: 1.15,
+                          letterSpacing: "-0.03em",
+                        }}
                       >
-                        <Play />
-                        <span>Run Uniswap v3 Research</span>
-                      </Button>
-                      <Button
-                        variant="soft"
-                        size="lg"
-                        loading={startJobMutation.isPending}
-                        onClick={() => launchGoldenProtocol("aave-v3")}
-                      >
-                        <Play />
-                        <span>Run Aave v3 Research</span>
-                      </Button>
-                    </Space>
-                  </Col>
+                        Evidence-backed crypto financial intelligence.
+                      </Title>
+                      <Paragraph style={{ fontSize: 15.5, color: "var(--liq-ink-secondary)", maxWidth: 640, marginBottom: 20 }}>
+                        Generate deterministic <Text code>decimal.js</Text> token income statements combining autonomous{" "}
+                        <strong>Telegraph Protocol</strong> intelligence (Ethereum Sepolia escrow), live read-only{" "}
+                        <strong>Ethereum Mainnet</strong> <Text code>viem</Text> supply &amp; proxy audits, and DefiLlama / CoinGecko baselines.
+                      </Paragraph>
+                      <Space wrap size={10}>
+                        <Button
+                          variant="default"
+                          size="lg"
+                          loading={startJobMutation.isPending}
+                          onClick={() => launchGoldenProtocol("uniswap-v3")}
+                        >
+                          <Play />
+                          <span>Run Uniswap v3 Research</span>
+                        </Button>
+                        <Button
+                          variant="soft"
+                          size="lg"
+                          loading={startJobMutation.isPending}
+                          onClick={() => launchGoldenProtocol("aave-v3")}
+                        >
+                          <Play />
+                          <span>Run Aave v3 Research</span>
+                        </Button>
+                      </Space>
+                    </Col>
 
-                  <Col xs={24} lg={9}>
-                    <Row gutter={[12, 12]}>
-                      <Col xs={12}>
-                        <Card size="small">
-                          <Statistic
-                            title="Golden-Path Targets"
-                            value={goldenProtocols.length}
-                            suffix="live"
-                            valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
-                          />
-                        </Card>
-                      </Col>
-                      <Col xs={12}>
-                        <Card size="small">
-                          <Statistic
-                            title="Jobs This Session"
-                            value={jobs.length}
-                            valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
-                          />
-                        </Card>
-                      </Col>
-                      <Col xs={24}>
-                        <Card size="small">
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                            <div>
-                              <div className="liq-eyebrow">TELEGRAPH CREDENTIALS</div>
-                              <Text strong className="liq-mono" style={{ fontSize: 12.5 }}>
-                                {health?.settlementLayer.credentialsConfigured
-                                  ? "LIVE SEPOLIA PAID READY"
-                                  : "DRY-RUN PROBE (ADD .env KEY)"}
-                              </Text>
-                            </div>
-                            <VerificationBadge
-                              status={health?.settlementLayer.credentialsConfigured ? "VERIFIED" : "REPORTED"}
-                            />
-                          </div>
-                        </Card>
-                      </Col>
-                    </Row>
-                  </Col>
-                </Row>
-              </Card>
+                    <Col xs={24} lg={9}>
+                      <Row gutter={[12, 12]}>
+                        <Col xs={12}>
+                          <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"} style={{ height: "100%" }}>
+                            <Card size="small" className="liq-magic-inner-card">
+                              <Statistic
+                                title="Golden-Path Targets"
+                                value={goldenProtocols.length}
+                                suffix="live"
+                                valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
+                              />
+                            </Card>
+                          </MagicCard>
+                        </Col>
+                        <Col xs={12}>
+                          <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"} style={{ height: "100%" }}>
+                            <Card size="small" className="liq-magic-inner-card">
+                              <Statistic
+                                title="Jobs This Session"
+                                value={jobs.length}
+                                valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
+                              />
+                            </Card>
+                          </MagicCard>
+                        </Col>
+                        <Col xs={24}>
+                          <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"}>
+                            <Card size="small" className="liq-magic-inner-card">
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                                <div>
+                                  <div className="liq-eyebrow">TELEGRAPH CREDENTIALS</div>
+                                  <Text strong className="liq-mono" style={{ fontSize: 12.5 }}>
+                                    {health?.settlementLayer.credentialsConfigured
+                                      ? "LIVE SEPOLIA PAID READY"
+                                      : "DRY-RUN PROBE (ADD .env KEY)"}
+                                  </Text>
+                                </div>
+                                <VerificationBadge
+                                  status={health?.settlementLayer.credentialsConfigured ? "VERIFIED" : "REPORTED"}
+                                />
+                              </div>
+                            </Card>
+                          </MagicCard>
+                        </Col>
+                      </Row>
+                    </Col>
+                  </Row>
+                </Card>
+              </MagicCard>
 
               {/* Autonomous Protocol Research Launcher */}
               <Card
@@ -754,40 +768,42 @@ export function PlatformApp() {
                   <Row gutter={[16, 16]}>
                     {goldenProtocols.map((proto: ProtocolItem) => (
                       <Col xs={24} md={12} key={proto.slug}>
-                        <Card size="small" style={{ height: "100%" }}>
-                          <Space direction="vertical" size={10} style={{ width: "100%" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                              <span className="liq-eyebrow">{proto.category}</span>
-                              <VerificationBadge status="VERIFIED" />
-                            </div>
-                            <Title level={4} style={{ margin: 0 }}>
-                              {proto.name}{" "}
-                              <Text type="secondary" style={{ fontWeight: 500, fontSize: 16 }}>
-                                ({proto.primaryToken.symbol})
+                        <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"} style={{ height: "100%" }}>
+                          <Card size="small" className="liq-magic-inner-card" style={{ height: "100%" }}>
+                            <Space direction="vertical" size={10} style={{ width: "100%" }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                                <span className="liq-eyebrow">{proto.category}</span>
+                                <VerificationBadge status="VERIFIED" />
+                              </div>
+                              <Title level={4} style={{ margin: 0 }}>
+                                {proto.name}{" "}
+                                <Text type="secondary" style={{ fontWeight: 500, fontSize: 16 }}>
+                                  ({proto.primaryToken.symbol})
+                                </Text>
+                              </Title>
+                              <Paragraph type="secondary" style={{ margin: 0, fontSize: 13.5 }}>
+                                {proto.description}
+                              </Paragraph>
+                              <Text copyable className="liq-mono" type="secondary" style={{ fontSize: 11.5 }}>
+                                {proto.primaryToken.contractAddress}
                               </Text>
-                            </Title>
-                            <Paragraph type="secondary" style={{ margin: 0, fontSize: 13.5 }}>
-                              {proto.description}
-                            </Paragraph>
-                            <Text copyable className="liq-mono" type="secondary" style={{ fontSize: 11.5 }}>
-                              {proto.primaryToken.contractAddress}
-                            </Text>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, paddingTop: 6 }}>
-                              <Text type="secondary" className="liq-mono" style={{ fontSize: 11.5 }}>
-                                Job Cap: ${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"} Sepolia
-                              </Text>
-                              <Button
-                                variant="default"
-                                size="default"
-                                loading={startJobMutation.isPending}
-                                onClick={() => launchGoldenProtocol(proto.slug)}
-                              >
-                                <Play />
-                                <span>Launch {windowDays}D Analysis</span>
-                              </Button>
-                            </div>
-                          </Space>
-                        </Card>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, paddingTop: 6 }}>
+                                <Text type="secondary" className="liq-mono" style={{ fontSize: 11.5 }}>
+                                  Job Cap: ${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"} Sepolia
+                                </Text>
+                                <Button
+                                  variant="default"
+                                  size="default"
+                                  loading={startJobMutation.isPending}
+                                  onClick={() => launchGoldenProtocol(proto.slug)}
+                                >
+                                  <Play />
+                                  <span>Launch {windowDays}D Analysis</span>
+                                </Button>
+                              </div>
+                            </Space>
+                          </Card>
+                        </MagicCard>
                       </Col>
                     ))}
                   </Row>
@@ -892,15 +908,17 @@ export function PlatformApp() {
                   },
                 ].map((b) => (
                   <Col xs={24} sm={12} xl={6} key={b.title}>
-                    <Card size="small" style={{ height: "100%" }}>
-                      <span className="liq-eyebrow">{b.eyebrow}</span>
-                      <Title level={5} style={{ margin: "6px 0 6px" }}>
-                        {b.title}
-                      </Title>
-                      <Paragraph type="secondary" style={{ margin: 0, fontSize: 13 }}>
-                        {b.desc}
-                      </Paragraph>
-                    </Card>
+                    <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"} style={{ height: "100%" }}>
+                      <Card size="small" className="liq-magic-inner-card" style={{ height: "100%" }}>
+                        <span className="liq-eyebrow">{b.eyebrow}</span>
+                        <Title level={5} style={{ margin: "6px 0 6px" }}>
+                          {b.title}
+                        </Title>
+                        <Paragraph type="secondary" style={{ margin: 0, fontSize: 13 }}>
+                          {b.desc}
+                        </Paragraph>
+                      </Card>
+                    </MagicCard>
                   </Col>
                 ))}
               </Row>
@@ -962,31 +980,33 @@ export function PlatformApp() {
               <Row gutter={[16, 16]}>
                 {protocols.map((p) => (
                   <Col xs={24} md={12} lg={8} key={p.slug}>
-                    <Card size="small" style={{ height: "100%" }}>
-                      <Space direction="vertical" size={8} style={{ width: "100%" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <span className="liq-eyebrow">{p.category}</span>
-                          {p.isGoldenPath && <VerificationBadge status="VERIFIED" />}
-                        </div>
-                        <Title level={5} style={{ margin: 0 }}>
-                          {p.name} <Text type="secondary">({p.primaryToken.symbol})</Text>
-                        </Title>
-                        <Paragraph type="secondary" style={{ margin: 0, fontSize: 13 }}>
-                          {p.description}
-                        </Paragraph>
-                        <Text className="liq-mono" type="secondary" style={{ fontSize: 11, wordBreak: "break-all" }}>
-                          {p.networkSlug} • {p.primaryToken.contractAddress}
-                        </Text>
-                        <Button
-                          variant="soft"
-                          size="sm"
-                          onClick={() => launchGoldenProtocol(p.slug)}
-                        >
-                          <Play />
-                          <span>Run Research Job</span>
-                        </Button>
-                      </Space>
-                    </Card>
+                    <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"} style={{ height: "100%" }}>
+                      <Card size="small" className="liq-magic-inner-card" style={{ height: "100%" }}>
+                        <Space direction="vertical" size={8} style={{ width: "100%" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <span className="liq-eyebrow">{p.category}</span>
+                            {p.isGoldenPath && <VerificationBadge status="VERIFIED" />}
+                          </div>
+                          <Title level={5} style={{ margin: 0 }}>
+                            {p.name} <Text type="secondary">({p.primaryToken.symbol})</Text>
+                          </Title>
+                          <Paragraph type="secondary" style={{ margin: 0, fontSize: 13 }}>
+                            {p.description}
+                          </Paragraph>
+                          <Text className="liq-mono" type="secondary" style={{ fontSize: 11, wordBreak: "break-all" }}>
+                            {p.networkSlug} • {p.primaryToken.contractAddress}
+                          </Text>
+                          <Button
+                            variant="soft"
+                            size="sm"
+                            onClick={() => launchGoldenProtocol(p.slug)}
+                          >
+                            <Play />
+                            <span>Run Research Job</span>
+                          </Button>
+                        </Space>
+                      </Card>
+                    </MagicCard>
                   </Col>
                 ))}
               </Row>
@@ -1017,22 +1037,24 @@ export function PlatformApp() {
                 <Row gutter={[14, 14]}>
                   {(catalogQuery.data?.coreIntents ?? []).map((intent) => (
                     <Col xs={24} md={12} lg={8} key={intent.intent_id}>
-                      <Card size="small" style={{ height: "100%" }}>
-                        <Space direction="vertical" size={6} style={{ width: "100%" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                            <Text strong className="liq-mono" style={{ fontSize: 12 }}>
-                              {intent.intent_id}
+                      <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"} style={{ height: "100%" }}>
+                        <Card size="small" className="liq-magic-inner-card" style={{ height: "100%" }}>
+                          <Space direction="vertical" size={6} style={{ width: "100%" }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              <Text strong className="liq-mono" style={{ fontSize: 12 }}>
+                                {intent.intent_id}
+                              </Text>
+                              <VerificationBadge status={intent.lifecycle_state === "active" ? "VERIFIED" : "UNAVAILABLE"} />
+                            </div>
+                            <Text type="secondary" className="liq-mono" style={{ fontSize: 11 }}>
+                              Miners: {intent.miner_count} • Class: {intent.class}
                             </Text>
-                            <VerificationBadge status={intent.lifecycle_state === "active" ? "VERIFIED" : "UNAVAILABLE"} />
-                          </div>
-                          <Text type="secondary" className="liq-mono" style={{ fontSize: 11 }}>
-                            Miners: {intent.miner_count} • Class: {intent.class}
-                          </Text>
-                          <Paragraph type="secondary" ellipsis={{ rows: 3 }} style={{ margin: 0, fontSize: 12.5 }}>
-                            {intent.description}
-                          </Paragraph>
-                        </Space>
-                      </Card>
+                            <Paragraph type="secondary" ellipsis={{ rows: 3 }} style={{ margin: 0, fontSize: 12.5 }}>
+                              {intent.description}
+                            </Paragraph>
+                          </Space>
+                        </Card>
+                      </MagicCard>
                     </Col>
                   ))}
                 </Row>

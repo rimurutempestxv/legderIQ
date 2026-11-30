@@ -16,6 +16,7 @@ import type { ColumnsType } from "antd/es/table";
 import { FileSearchOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { FileSearch } from "lucide-react";
 import { Button } from "@/components/ui/icon-button-utils/button";
+import { MagicCard } from "@/registry/magicui/magic-card";
 import {
   formatFinancialValue,
   type EvidenceRecordDto,
@@ -181,35 +182,41 @@ export function IncomeStatementView({
           const ev = findEvidenceForMetric(kpi);
           return (
             <Col xs={24} sm={12} xl={6} key={kpi.metricKey}>
-              <Card
-                size="small"
-                className={ev ? "liq-kpi-clickable" : undefined}
+              <MagicCard
+                gradientColor={isDark ? "#262626" : "#D9D9D955"}
+                className={ev ? "liq-magic-clickable" : undefined}
                 onClick={() => ev && onInspectEvidence(ev)}
                 style={{ height: "100%" }}
               >
-                <Space direction="vertical" size={8} style={{ width: "100%" }}>
-                  <span className="liq-eyebrow">{kpi.metricLabel}</span>
-                  <Statistic
-                    value={formatFinancialValue(kpi.value, kpi.unit)}
-                    valueStyle={{
-                      fontFamily: "var(--font-mono), monospace",
-                      fontVariantNumeric: "tabular-nums",
-                      fontSize: 26,
-                      fontWeight: 700,
-                      letterSpacing: "-0.02em",
-                      color: kpi.value ? undefined : "var(--liq-ink-muted)",
-                    }}
-                  />
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <VerificationBadge status={kpi.verificationStatus} />
-                    {ev && (
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        <FileSearchOutlined /> Proof
-                      </Text>
-                    )}
-                  </div>
-                </Space>
-              </Card>
+                <Card
+                  size="small"
+                  className="liq-magic-inner-card"
+                  style={{ height: "100%" }}
+                >
+                  <Space direction="vertical" size={8} style={{ width: "100%" }}>
+                    <span className="liq-eyebrow">{kpi.metricLabel}</span>
+                    <Statistic
+                      value={formatFinancialValue(kpi.value, kpi.unit)}
+                      valueStyle={{
+                        fontFamily: "var(--font-mono), monospace",
+                        fontVariantNumeric: "tabular-nums",
+                        fontSize: 26,
+                        fontWeight: 700,
+                        letterSpacing: "-0.02em",
+                        color: kpi.value ? undefined : "var(--liq-ink-muted)",
+                      }}
+                    />
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <VerificationBadge status={kpi.verificationStatus} />
+                      {ev && (
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          <FileSearchOutlined /> Proof
+                        </Text>
+                      )}
+                    </div>
+                  </Space>
+                </Card>
+              </MagicCard>
             </Col>
           );
         })}

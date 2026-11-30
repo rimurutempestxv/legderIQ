@@ -38,6 +38,7 @@ import {
 } from "@ant-design/icons";
 import { Download, FileSearch } from "lucide-react";
 import { Button } from "@/components/ui/icon-button-utils/button";
+import { MagicCard } from "@/registry/magicui/magic-card";
 import {
   apiClient,
   formatFinancialValue,
@@ -453,44 +454,52 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
           >
             <Row gutter={[14, 14]} style={{ marginBottom: 16 }}>
               <Col xs={24} sm={12} lg={6}>
-                <Card size="small">
-                  <Statistic title="Telegraph Verdict" value={washQuery.data.washActivity.verdict} valueStyle={{ fontSize: 18 }} />
-                </Card>
+                <MagicCard style={{ height: "100%" }}>
+                  <Card size="small" className="liq-magic-inner-card">
+                    <Statistic title="Telegraph Verdict" value={washQuery.data.washActivity.verdict} valueStyle={{ fontSize: 18 }} />
+                  </Card>
+                </MagicCard>
               </Col>
               <Col xs={24} sm={12} lg={6}>
-                <Card size="small">
-                  <Statistic
-                    title="Risk Indicator Level"
-                    value={washQuery.data.washActivity.riskIndicatorLevel}
-                    valueStyle={{ fontSize: 18 }}
-                  />
-                </Card>
+                <MagicCard style={{ height: "100%" }}>
+                  <Card size="small" className="liq-magic-inner-card">
+                    <Statistic
+                      title="Risk Indicator Level"
+                      value={washQuery.data.washActivity.riskIndicatorLevel}
+                      valueStyle={{ fontSize: 18 }}
+                    />
+                  </Card>
+                </MagicCard>
               </Col>
               <Col xs={24} sm={12} lg={6}>
-                <Card size="small">
-                  <Statistic
-                    title="Potential Wash Share"
-                    value={
-                      washQuery.data.washActivity.washVolumePct
-                        ? `${Number(washQuery.data.washActivity.washVolumePct).toFixed(2)}%`
-                        : "UNAVAILABLE"
-                    }
-                    valueStyle={{ fontSize: 18, fontFamily: "var(--font-mono), monospace" }}
-                  />
-                </Card>
+                <MagicCard style={{ height: "100%" }}>
+                  <Card size="small" className="liq-magic-inner-card">
+                    <Statistic
+                      title="Potential Wash Share"
+                      value={
+                        washQuery.data.washActivity.washVolumePct
+                          ? `${Number(washQuery.data.washActivity.washVolumePct).toFixed(2)}%`
+                          : "UNAVAILABLE"
+                      }
+                      valueStyle={{ fontSize: 18, fontFamily: "var(--font-mono), monospace" }}
+                    />
+                  </Card>
+                </MagicCard>
               </Col>
               <Col xs={24} sm={12} lg={6}>
-                <Card size="small">
-                  <Statistic
-                    title="24H Volume / MCap"
-                    value={
-                      washQuery.data.washActivity.supportingCrossChecks.volumeToMarketCap24hPct
-                        ? `${Number(washQuery.data.washActivity.supportingCrossChecks.volumeToMarketCap24hPct).toFixed(2)}%`
-                        : "UNAVAILABLE"
-                    }
-                    valueStyle={{ fontSize: 18, fontFamily: "var(--font-mono), monospace" }}
-                  />
-                </Card>
+                <MagicCard style={{ height: "100%" }}>
+                  <Card size="small" className="liq-magic-inner-card">
+                    <Statistic
+                      title="24H Volume / MCap"
+                      value={
+                        washQuery.data.washActivity.supportingCrossChecks.volumeToMarketCap24hPct
+                          ? `${Number(washQuery.data.washActivity.supportingCrossChecks.volumeToMarketCap24hPct).toFixed(2)}%`
+                          : "UNAVAILABLE"
+                      }
+                      valueStyle={{ fontSize: 18, fontFamily: "var(--font-mono), monospace" }}
+                    />
+                  </Card>
+                </MagicCard>
               </Col>
             </Row>
 
@@ -549,47 +558,53 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
           >
             <Row gutter={[14, 14]} style={{ marginBottom: 16 }}>
               <Col xs={24} md={8}>
-                <Card size="small">
-                  <Statistic
-                    title="Authoritative Total Supply"
-                    value={formatFinancialValue(supplyQuery.data.reconciliation.authoritativeTotalSupply, "TOKENS")}
-                    valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
-                  />
-                  <Text type="success" style={{ fontSize: 12 }}>
-                    {supplyQuery.data.reconciliation.authoritativeSource}
-                  </Text>
-                </Card>
+                <MagicCard style={{ height: "100%" }}>
+                  <Card size="small" className="liq-magic-inner-card">
+                    <Statistic
+                      title="Authoritative Total Supply"
+                      value={formatFinancialValue(supplyQuery.data.reconciliation.authoritativeTotalSupply, "TOKENS")}
+                      valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
+                    />
+                    <Text type="success" style={{ fontSize: 12 }}>
+                      {supplyQuery.data.reconciliation.authoritativeSource}
+                    </Text>
+                  </Card>
+                </MagicCard>
               </Col>
               <Col xs={24} md={8}>
-                <Card size="small">
-                  <Statistic
-                    title="Circulating Supply (REPORTED)"
-                    value={formatFinancialValue(supplyQuery.data.reconciliation.circulatingSupply, "TOKENS")}
-                    valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
-                  />
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    {supplyQuery.data.reconciliation.circulatingSupplyRatioPct
-                      ? `${Number(supplyQuery.data.reconciliation.circulatingSupplyRatioPct).toFixed(2)}% of total`
-                      : "Unavailable"}
-                  </Text>
-                </Card>
+                <MagicCard style={{ height: "100%" }}>
+                  <Card size="small" className="liq-magic-inner-card">
+                    <Statistic
+                      title="Circulating Supply (REPORTED)"
+                      value={formatFinancialValue(supplyQuery.data.reconciliation.circulatingSupply, "TOKENS")}
+                      valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
+                    />
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      {supplyQuery.data.reconciliation.circulatingSupplyRatioPct
+                        ? `${Number(supplyQuery.data.reconciliation.circulatingSupplyRatioPct).toFixed(2)}% of total`
+                        : "Unavailable"}
+                    </Text>
+                  </Card>
+                </MagicCard>
               </Col>
               <Col xs={24} md={8}>
-                <Card size="small">
-                  <Statistic
-                    title="Contract Architecture"
-                    value={
-                      supplyQuery.data.reconciliation.isProxy
-                        ? `Proxy (${supplyQuery.data.reconciliation.proxyStandard})`
-                        : "Non-Proxy ERC-20"
-                    }
-                    valueStyle={{ fontSize: 17 }}
-                  />
-                  <Text type="secondary" className="liq-mono" style={{ fontSize: 11.5 }}>
-                    Decimals: {supplyQuery.data.reconciliation.decimals ?? "n/a"} | Block #
-                    {supplyQuery.data.pinnedMainnetBlock ?? "latest"}
-                  </Text>
-                </Card>
+                <MagicCard style={{ height: "100%" }}>
+                  <Card size="small" className="liq-magic-inner-card">
+                    <Statistic
+                      title="Contract Architecture"
+                      value={
+                        supplyQuery.data.reconciliation.isProxy
+                          ? `Proxy (${supplyQuery.data.reconciliation.proxyStandard})`
+                          : "Non-Proxy ERC-20"
+                      }
+                      valueStyle={{ fontSize: 17 }}
+                    />
+                    <Text type="secondary" className="liq-mono" style={{ fontSize: 11.5 }}>
+                      Decimals: {supplyQuery.data.reconciliation.decimals ?? "n/a"} | Block #
+                      {supplyQuery.data.pinnedMainnetBlock ?? "latest"}
+                    </Text>
+                  </Card>
+                </MagicCard>
               </Col>
             </Row>
 
