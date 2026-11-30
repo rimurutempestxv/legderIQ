@@ -724,7 +724,8 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
   return (
     <Space direction="vertical" size={18} style={{ width: "100%" }}>
       {/* Research Job Header & Live SSE Pipeline Card */}
-      <Card>
+      <MagicCard radius={16} gradientSize={320}>
+      <Card className="liq-magic-inner-card">
         <Row gutter={[16, 16]} align="middle" justify="space-between" style={{ marginBottom: 16 }}>
           <Col xs={24} lg={16}>
             <Space wrap size={8} style={{ marginBottom: 4 }}>
@@ -838,7 +839,7 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
                     <div key={e.id}>
                       <Text type="secondary">{e.time.slice(11, 19)} </Text>
                       <Badge status="processing" />{" "}
-                      <Text strong style={{ color: "#2563eb" }}>
+                      <Text strong style={{ color: "var(--green)" }}>
                         [{e.type}]{" "}
                       </Text>
                       <Text>{e.text}</Text>
@@ -869,6 +870,7 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
           />
         )}
       </Card>
+      </MagicCard>
 
       {/* Main Workspace Tabs */}
       <Tabs defaultActiveKey="income" size="large" items={tabItems} />

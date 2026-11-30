@@ -23,6 +23,7 @@ export interface GlassAccount {
   name: string;
   detail: string;
   initials: string;
+  avatarUrl?: string;
   href: string;
 }
 
@@ -535,8 +536,8 @@ export default function LiquidGlassExpandableSidebar({
           <span
             className="liq-mono"
             style={{
-              width: 30,
-              height: 30,
+              width: 32,
+              height: 32,
               borderRadius: 9999,
               background: dark ? "#f5f5f3" : "#141413",
               color: dark ? "#141413" : "#ffffff",
@@ -546,9 +547,22 @@ export default function LiquidGlassExpandableSidebar({
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
+              overflow: "hidden",
+              border: dark ? "1px solid rgba(255,255,255,0.18)" : "1px solid rgba(20,20,19,0.12)",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.12)",
             }}
           >
-            {account.initials}
+            {account.avatarUrl ? (
+              <img
+                src={account.avatarUrl}
+                alt={account.name}
+                width={32}
+                height={32}
+                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+              />
+            ) : (
+              account.initials
+            )}
           </span>
           {expanded && (
             <div style={{ minWidth: 0, lineHeight: 1.25 }}>

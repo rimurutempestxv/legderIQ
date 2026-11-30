@@ -522,6 +522,7 @@ export function PlatformApp() {
               name: authQuery.data?.user?.displayName ?? "Institutional Reviewer",
               detail: authQuery.data?.reviewerBypass ? "Reviewer Mode • Active" : "LedgerIQ Workspace",
               initials: "LQ",
+              avatarUrl: "/avatars/reviewer-default.jpg",
               href: "#settings",
             }}
             expanded={!siderCollapsed}
@@ -559,6 +560,7 @@ export function PlatformApp() {
             name: authQuery.data?.user?.displayName ?? "Institutional Reviewer",
             detail: authQuery.data?.reviewerBypass ? "Reviewer Mode • Active" : "LedgerIQ Workspace",
             initials: "LQ",
+            avatarUrl: "/avatars/reviewer-default.jpg",
             href: "#settings",
           }}
           expanded={true}
@@ -579,15 +581,14 @@ export function PlatformApp() {
           style={{
             height: 62,
             lineHeight: "normal",
-            paddingInline: isDesktop ? 28 : 12,
+            paddingInline: isDesktop ? 24 : 12,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 8,
-            overflow: "hidden",
+            gap: 10,
           }}
         >
-          <Space size={8}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 auto", minWidth: 0 }}>
             {!isDesktop && (
               <IconButton
                 variant="ghost"
@@ -604,16 +605,22 @@ export function PlatformApp() {
                 size="default"
                 onClick={() => setCmdOpen(true)}
                 style={{
-                  width: isDesktop ? 280 : 210,
+                  flex: "0 1 240px",
+                  width: "100%",
+                  maxWidth: 240,
+                  minWidth: 130,
                   justifyContent: "space-between",
                   color: "var(--liq-ink-muted)",
+                  overflow: "hidden",
                 }}
               >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0, overflow: "hidden" }}>
                   <Search />
-                  <span>Search protocols, views...</span>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    Search protocols…
+                  </span>
                 </span>
-                {isDesktop && (
+                {screens.xl && (
                   <Tag className="liq-mono" style={{ marginInlineEnd: 0, fontSize: 10.5 }}>
                     ⌘K
                   </Tag>
@@ -629,15 +636,22 @@ export function PlatformApp() {
                 <Search />
               </IconButton>
             )}
-          </Space>
+          </div>
 
-          <Space size={8}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             {isDesktop && (
               <Tooltip title="Settlement Layer: Ethereum Sepolia (eip155:11155111) | Research Layer: Ethereum Mainnet Read-Only (eip155:1)">
-                <span className="liq-emerald-pill">
-                  <span className="liq-emerald-dot" />
-                  <span>Sepolia Escrow · Mainnet RO</span>
-                </span>
+                <div className="liq-network-bar" data-slot="network-status-bar">
+                  <span className="liq-network-seg is-emerald">
+                    <span className="liq-emerald-dot" />
+                    <span>{screens.xl ? "Sepolia Escrow" : "Sepolia"}</span>
+                  </span>
+                  <span className="liq-network-sep" aria-hidden="true" />
+                  <span className="liq-network-seg is-muted">
+                    <span className="liq-ink-dot" />
+                    <span>Mainnet RO</span>
+                  </span>
+                </div>
               </Tooltip>
             )}
 
@@ -661,9 +675,9 @@ export function PlatformApp() {
               }}
             >
               <Plus />
-              <span>{isDesktop ? "New Analysis" : "Analyze"}</span>
+              <span>{screens.xl ? "New Analysis" : "Analyze"}</span>
             </Button>
-          </Space>
+          </div>
         </Header>
 
         {/* Main Workspace Canvas */}
@@ -672,12 +686,26 @@ export function PlatformApp() {
           {/* VIEW 1: OVERVIEW DASHBOARD                                      */}
           {/* --------------------------------------------------------------- */}
           {section === "overview" && (
-            <Space direction="vertical" size={22} style={{ width: "100%" }}>
+            <Space direction="vertical" size={20} style={{ width: "100%" }}>
+              {/* Mobile & Tablet Dual-Segment Network Status Bar */}
+              {!isDesktop && (
+                <div className="liq-network-bar liq-network-bar--mobile" data-slot="network-status-bar">
+                  <span className="liq-network-seg is-emerald">
+                    <span className="liq-emerald-dot" />
+                    <span>Sepolia Escrow (11155111)</span>
+                  </span>
+                  <span className="liq-network-seg is-muted">
+                    <span className="liq-ink-dot" />
+                    <span>Mainnet RO (1)</span>
+                  </span>
+                </div>
+              )}
+
               {/* Editorial Split Hero + Human-in-the-Loop Research Planner */}
-              <div style={{ paddingBlock: isDesktop ? 10 : 4 }}>
-                <Row gutter={[32, 28]} align="middle">
+              <div style={{ paddingBlock: isDesktop ? 10 : 2 }}>
+                <Row gutter={[28, 22]} align="middle">
                   <Col xs={24} lg={14}>
-                    <Space size={8} wrap style={{ marginBottom: 16 }}>
+                    <Space size={8} wrap style={{ marginBottom: 14 }}>
                       <span className="liq-emerald-pill">
                         <span className="liq-emerald-dot" />
                         <span>
@@ -690,10 +718,10 @@ export function PlatformApp() {
                     <Title
                       level={1}
                       style={{
-                        margin: "0 0 14px",
-                        fontSize: isDesktop ? 42 : 30,
+                        margin: "0 0 12px",
+                        fontSize: isDesktop ? 42 : 28,
                         fontWeight: 600,
-                        lineHeight: 1.12,
+                        lineHeight: 1.13,
                         letterSpacing: "-0.035em",
                         color: "var(--ink)",
                       }}
@@ -703,11 +731,11 @@ export function PlatformApp() {
 
                     <Paragraph
                       style={{
-                        fontSize: 15,
+                        fontSize: isDesktop ? 15 : 14,
                         lineHeight: 1.6,
                         color: "var(--ink-2)",
                         maxWidth: 560,
-                        marginBottom: 22,
+                        marginBottom: 20,
                       }}
                     >
                       Generate deterministic <Text code>decimal.js</Text> token income statements
@@ -717,7 +745,7 @@ export function PlatformApp() {
                       baselines.
                     </Paragraph>
 
-                    <Space wrap size={10} style={{ marginBottom: 24 }}>
+                    <div className="liq-hero-actions">
                       <Button
                         variant="accent"
                         size="lg"
@@ -736,7 +764,7 @@ export function PlatformApp() {
                         <Play />
                         <span>Run Aave v3 Research</span>
                       </Button>
-                    </Space>
+                    </div>
 
                     <div className="liq-stat-strip">
                       <div className="liq-stat-item">
@@ -745,16 +773,14 @@ export function PlatformApp() {
                         </span>
                         <span className="liq-stat-label">Golden-Path Targets</span>
                       </div>
-                      <Divider type="vertical" style={{ height: 28, borderColor: "var(--line)" }} />
                       <div className="liq-stat-item">
                         <span className="liq-stat-value">
                           <RollingDigits value={`${jobs.length}`} />
                         </span>
                         <span className="liq-stat-label">Jobs This Session</span>
                       </div>
-                      <Divider type="vertical" style={{ height: 28, borderColor: "var(--line)" }} />
                       <div className="liq-stat-item">
-                        <span className="liq-stat-value" style={{ fontSize: 13 }}>
+                        <span className="liq-stat-value" style={{ fontSize: 13.5 }}>
                           {health?.settlementLayer.credentialsConfigured
                             ? "Live Sepolia Paid"
                             : "Dry-Run Probe"}
@@ -769,7 +795,7 @@ export function PlatformApp() {
                     lg={10}
                     style={{
                       display: "flex",
-                      justifyContent: isDesktop ? "flex-end" : "flex-start",
+                      justifyContent: isDesktop ? "flex-end" : "stretch",
                     }}
                   >
                     <ApprovalCard
@@ -791,8 +817,10 @@ export function PlatformApp() {
               </div>
 
               {/* Autonomous Protocol Research Launcher */}
+              <MagicCard gradientSize={300} radius={16}>
               <Card
                 id="liq-launcher"
+                className="liq-magic-inner-card"
                 title={
                   <div>
                     <div className="liq-eyebrow">AUTONOMOUS RESEARCH LAUNCHER</div>
@@ -843,10 +871,10 @@ export function PlatformApp() {
                               <Paragraph type="secondary" style={{ margin: 0, fontSize: 13.5 }}>
                                 {proto.description}
                               </Paragraph>
-                              <Text copyable className="liq-mono" type="secondary" style={{ fontSize: 11.5 }}>
+                              <Text copyable className="liq-mono liq-contract-chip" type="secondary">
                                 {proto.primaryToken.contractAddress}
                               </Text>
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, paddingTop: 6 }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, paddingTop: 4 }}>
                                 <Text type="secondary" className="liq-mono" style={{ fontSize: 11.5 }}>
                                   Job Cap: ${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"} Sepolia
                                 </Text>
@@ -927,19 +955,22 @@ export function PlatformApp() {
                   <Alert style={{ marginTop: 14 }} type="error" showIcon message={customError} />
                 )}
               </Card>
+              </MagicCard>
 
               {/* Recent Research Jobs Table */}
               {jobs.length > 0 && (
-                <Card title="Recent Research Investigations" styles={{ body: { padding: 0 } }}>
-                  <Table<ResearchJobSummary>
-                    rowKey="id"
-                    columns={recentJobColumns}
-                    dataSource={jobs.slice(0, 10)}
-                    pagination={false}
-                    scroll={{ x: "max-content" }}
-                    size="middle"
-                  />
-                </Card>
+                <MagicCard gradientSize={280} radius={16}>
+                  <Card className="liq-magic-inner-card" title="Recent Research Investigations" styles={{ body: { padding: 0 } }}>
+                    <Table<ResearchJobSummary>
+                      rowKey="id"
+                      columns={recentJobColumns}
+                      dataSource={jobs.slice(0, 10)}
+                      pagination={false}
+                      scroll={{ x: "max-content" }}
+                      size="middle"
+                    />
+                  </Card>
+                </MagicCard>
               )}
 
               {/* Architecture Guarantees Grid */}
@@ -1215,76 +1246,80 @@ export function PlatformApp() {
           {section === "settings" && (
             <Row gutter={[16, 16]}>
               <Col xs={24} lg={12}>
-                <Card title="Backend Spend Controller Guardrails">
-                  <Descriptions bordered size="small" column={1}>
-                    <Descriptions.Item label="MAX_JOB_BUDGET_USD">
-                      <Text strong className="liq-mono">
-                        ${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"}
-                      </Text>
-                    </Descriptions.Item>
-                    <Descriptions.Item label="MAX_DAILY_BUDGET_USD">
-                      <Text strong className="liq-mono">
-                        ${health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"}
-                      </Text>
-                    </Descriptions.Item>
-                    <Descriptions.Item label="MAX_TELEGRAPH_CALLS_PER_JOB">
-                      <Text strong className="liq-mono">
-                        {health?.spendGuardrails.maxTelegraphCallsPerJob ?? 6}
-                      </Text>
-                    </Descriptions.Item>
-                    <Descriptions.Item label="Rolling 24H Spent">
-                      <Text strong className="liq-mono">
-                        ${health?.spendGuardrails.rolling24hSpentUsd ?? "0.000000"}
-                      </Text>
-                    </Descriptions.Item>
-                    <Descriptions.Item label="TELEGRAPH_DRY_RUN">
-                      <Tag className="liq-mono">{String(health?.settlementLayer.dryRunDefault ?? false)}</Tag>
-                    </Descriptions.Item>
-                  </Descriptions>
-                </Card>
+                <MagicCard radius={16} style={{ height: "100%" }}>
+                  <Card className="liq-magic-inner-card" title="Backend Spend Controller Guardrails">
+                    <Descriptions bordered size="small" column={1}>
+                      <Descriptions.Item label="MAX_JOB_BUDGET_USD">
+                        <Text strong className="liq-mono">
+                          ${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"}
+                        </Text>
+                      </Descriptions.Item>
+                      <Descriptions.Item label="MAX_DAILY_BUDGET_USD">
+                        <Text strong className="liq-mono">
+                          ${health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"}
+                        </Text>
+                      </Descriptions.Item>
+                      <Descriptions.Item label="MAX_TELEGRAPH_CALLS_PER_JOB">
+                        <Text strong className="liq-mono">
+                          {health?.spendGuardrails.maxTelegraphCallsPerJob ?? 6}
+                        </Text>
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Rolling 24H Spent">
+                        <Text strong className="liq-mono">
+                          ${health?.spendGuardrails.rolling24hSpentUsd ?? "0.000000"}
+                        </Text>
+                      </Descriptions.Item>
+                      <Descriptions.Item label="TELEGRAPH_DRY_RUN">
+                        <Tag className="liq-mono">{String(health?.settlementLayer.dryRunDefault ?? false)}</Tag>
+                      </Descriptions.Item>
+                    </Descriptions>
+                  </Card>
+                </MagicCard>
               </Col>
 
               <Col xs={24} lg={12}>
-                <Card title="Network Separation & Reviewer Authentication">
-                  <Space direction="vertical" size={14} style={{ width: "100%" }}>
-                    <Descriptions bordered size="small" column={1}>
-                      <Descriptions.Item label="Settlement Layer">
-                        <Text strong className="liq-mono">
-                          {health?.settlementLayer.network ?? "Ethereum Sepolia"} ({health?.settlementLayer.caip2Id ?? "eip155:11155111"})
-                        </Text>
-                      </Descriptions.Item>
-                      <Descriptions.Item label="Ledger Diamond">
-                        <Text copyable className="liq-mono" style={{ fontSize: 12 }}>
-                          {health?.settlementLayer.escrowContract ?? "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b"}
-                        </Text>
-                      </Descriptions.Item>
-                      <Descriptions.Item label="Research Read Layer">
-                        <Text strong className="liq-mono">
-                          {health?.researchLayer.network ?? "Ethereum Mainnet"} ({health?.researchLayer.mode ?? "READ_ONLY"})
-                        </Text>
-                      </Descriptions.Item>
-                      <Descriptions.Item label="Telegraph Credentials">
-                        <VerificationBadge
-                          status={health?.settlementLayer.credentialsConfigured ? "VERIFIED" : "UNAVAILABLE"}
-                        />
-                      </Descriptions.Item>
-                      <Descriptions.Item label="DEMO_BYPASS_AUTH">
-                        <Tag color="success" className="liq-mono">
-                          {authQuery.data?.reviewerBypass
-                            ? `ENABLED (${authQuery.data.user?.displayName ?? "Reviewer"})`
-                            : "DISABLED"}
-                        </Tag>
-                      </Descriptions.Item>
-                    </Descriptions>
-                    <Alert
-                      type="info"
-                      showIcon
-                      icon={<LockOutlined />}
-                      message="Server-Side Key Isolation"
-                      description="Private keys and Telegraph API keys remain strictly server-side in environment variables. End-users are never asked for private wallet keys."
-                    />
-                  </Space>
-                </Card>
+                <MagicCard radius={16} style={{ height: "100%" }}>
+                  <Card className="liq-magic-inner-card" title="Network Separation & Reviewer Authentication">
+                    <Space direction="vertical" size={14} style={{ width: "100%" }}>
+                      <Descriptions bordered size="small" column={1}>
+                        <Descriptions.Item label="Settlement Layer">
+                          <Text strong className="liq-mono">
+                            {health?.settlementLayer.network ?? "Ethereum Sepolia"} ({health?.settlementLayer.caip2Id ?? "eip155:11155111"})
+                          </Text>
+                        </Descriptions.Item>
+                        <Descriptions.Item label="Ledger Diamond">
+                          <Text copyable className="liq-mono" style={{ fontSize: 12 }}>
+                            {health?.settlementLayer.escrowContract ?? "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b"}
+                          </Text>
+                        </Descriptions.Item>
+                        <Descriptions.Item label="Research Read Layer">
+                          <Text strong className="liq-mono">
+                            {health?.researchLayer.network ?? "Ethereum Mainnet"} ({health?.researchLayer.mode ?? "READ_ONLY"})
+                          </Text>
+                        </Descriptions.Item>
+                        <Descriptions.Item label="Telegraph Credentials">
+                          <VerificationBadge
+                            status={health?.settlementLayer.credentialsConfigured ? "VERIFIED" : "UNAVAILABLE"}
+                          />
+                        </Descriptions.Item>
+                        <Descriptions.Item label="DEMO_BYPASS_AUTH">
+                          <Tag color="success" className="liq-mono">
+                            {authQuery.data?.reviewerBypass
+                              ? `ENABLED (${authQuery.data.user?.displayName ?? "Reviewer"})`
+                              : "DISABLED"}
+                          </Tag>
+                        </Descriptions.Item>
+                      </Descriptions>
+                      <Alert
+                        type="info"
+                        showIcon
+                        icon={<LockOutlined />}
+                        message="Server-Side Key Isolation"
+                        description="Private keys and Telegraph API keys remain strictly server-side in environment variables. End-users are never asked for private wallet keys."
+                      />
+                    </Space>
+                  </Card>
+                </MagicCard>
               </Col>
             </Row>
           )}

@@ -140,6 +140,30 @@ body {
   border-color: var(--line) !important;
 }
 
+.ant-card .ant-card-head {
+  padding-inline: 20px;
+  min-height: 52px;
+}
+
+.ant-card .ant-card-head-wrapper {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding-block: 10px;
+}
+
+.ant-card .ant-card-head-title {
+  white-space: normal;
+  overflow: visible;
+  padding: 0;
+  min-width: 0;
+}
+
+.ant-card .ant-card-extra {
+  margin-inline-start: auto;
+  padding: 0;
+  max-width: 100%;
+}
+
 .ant-table-wrapper .ant-table-thead > tr > th {
   font-family: var(--font-mono), monospace;
   font-size: 10.5px !important;
@@ -152,14 +176,27 @@ body {
   border-right: 1px solid var(--line);
 }
 
-/* Responsive canvas padding */
+/* Responsive canvas padding & mobile card polish */
 .liq-main-pad {
-  padding: 26px 32px 48px;
+  padding: 24px 28px 48px;
 }
 
 @media (max-width: 768px) {
   .liq-main-pad {
-    padding: 16px 14px 36px;
+    padding: 14px 12px 36px;
+  }
+
+  .ant-card .ant-card-head {
+    padding-inline: 14px;
+  }
+
+  .ant-card .ant-card-body {
+    padding: 14px !important;
+  }
+
+  .ant-card .ant-card-extra {
+    margin-inline-start: 0;
+    width: 100%;
   }
 }
 
@@ -536,14 +573,22 @@ body {
   max-width: 390px;
 }
 
+@media (max-width: 991px) {
+  .liq-ap-wrap {
+    max-width: 100%;
+  }
+}
+
+.liq-ap-magic {
+  width: 100%;
+  animation: fade-up 380ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
 .liq-ap-card {
   position: relative;
   overflow: hidden;
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  border: 1px solid var(--line);
-  animation: fade-up 380ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  border-radius: 17px;
+  background: transparent;
 }
 
 .liq-ap-dismiss {
@@ -816,33 +861,115 @@ body {
   color: var(--ink);
 }
 
-/* Editorial hero stat strip */
-.liq-stat-strip {
+/* Editorial hero stat strip & dual-segment network status bar */
+.liq-hero-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 18px;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+@media (max-width: 520px) {
+  .liq-hero-actions > .liq-btn {
+    flex: 1 1 100%;
+  }
+}
+
+.liq-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 18px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
+}
+
+@media (max-width: 520px) {
+  .liq-stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+  }
 }
 
 .liq-stat-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  min-width: 0;
 }
 
 .liq-stat-value {
   font-family: var(--font-mono), monospace;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  line-height: 1.25;
 }
 
 .liq-stat-label {
   font-size: 11.5px;
   color: var(--ink-3);
+  line-height: 1.3;
+}
+
+/* Crisp segmented Sepolia Escrow | Mainnet RO bar */
+.liq-network-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-btn);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.liq-network-bar--mobile {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  height: auto;
+  padding: 8px 12px;
+  border-radius: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.liq-network-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+.liq-network-seg.is-emerald {
+  color: var(--green);
+}
+
+.liq-network-seg.is-muted {
+  color: var(--ink-2);
+}
+
+.liq-network-sep {
+  width: 1px;
+  height: 13px;
+  background: var(--line-strong);
+  flex-shrink: 0;
+}
+
+.liq-ink-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--ink-2);
+  flex-shrink: 0;
 }
 
 .liq-emerald-pill {
@@ -858,6 +985,7 @@ body {
   font-weight: 500;
   line-height: 1.25;
   white-space: nowrap;
+  max-width: 100%;
 }
 
 .liq-emerald-dot {
@@ -865,4 +993,15 @@ body {
   height: 6px;
   border-radius: 9999px;
   background: var(--green);
+  flex-shrink: 0;
+}
+
+.liq-contract-chip {
+  display: block;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  word-break: break-all;
 }

@@ -223,7 +223,9 @@ export function IncomeStatementView({
       </Row>
 
       {/* Revenue vs Gross Fees Time-Series Chart */}
+      <MagicCard radius={16} gradientSize={280}>
       <Card
+        className="liq-magic-inner-card"
         title={
           <div>
             <div className="liq-eyebrow">HISTORICAL REVENUE &amp; GROSS FEES ({statement.protocolName})</div>
@@ -313,9 +315,12 @@ export function IncomeStatementView({
           <Empty description="No DefiLlama historical fee/revenue series available for this protocol." />
         )}
       </Card>
+      </MagicCard>
 
       {/* Sortable, Filterable Institutional Accounting Table with Expandable Formula Rows */}
+      <MagicCard radius={16} gradientSize={300}>
       <Card
+        className="liq-magic-inner-card"
         title={
           <div>
             <div className="liq-eyebrow">DETERMINISTIC DECIMAL.JS INCOME STATEMENT</div>
@@ -364,6 +369,7 @@ export function IncomeStatementView({
           }}
         />
       </Card>
+      </MagicCard>
 
       {statement.accountingDisclosures && statement.accountingDisclosures.length > 0 && (
         <Alert

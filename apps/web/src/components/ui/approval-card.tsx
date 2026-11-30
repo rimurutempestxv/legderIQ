@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/atoms/Button";
 import GlideMenu from "@/components/primitives/GlideMenu";
+import { MagicCard } from "@/registry/magicui/magic-card";
 
 /* ─────────────────────────────────────────────────────────
  * APPROVAL CARD (human-in-the-loop)
@@ -320,7 +321,8 @@ export default function ApprovalCard({
 
   return (
     <div className="liq-ap-wrap" data-slot="approval-card">
-      <div className="liq-ap-card">
+      <MagicCard radius={18} gradientSize={240} className="liq-ap-magic">
+        <div className="liq-ap-card">
         <button
           type="button"
           aria-label="Dismiss"
@@ -483,7 +485,8 @@ export default function ApprovalCard({
             </Button>
           </div>
         </div>
-      </div>
+        </div>
+      </MagicCard>
     </div>
   );
 }
