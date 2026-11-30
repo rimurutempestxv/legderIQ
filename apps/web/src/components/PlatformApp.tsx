@@ -9,15 +9,12 @@ import {
   Descriptions,
   Drawer,
   Empty,
-  Form,
   Grid,
   Input,
   Layout,
   List,
   Modal,
   Row,
-  Segmented,
-  Select,
   Space,
   Table,
   Tag,
@@ -67,7 +64,6 @@ import LiquidGlassExpandableSidebar, {
 import { DarkGradientBg } from "@/components/ui/elegant-dark-pattern";
 import {
   apiClient,
-  type ProtocolItem,
   type ResearchJobSummary,
   type TelegraphActivityRow,
 } from "@/lib/api";
@@ -76,6 +72,11 @@ import { WorkspaceTabs } from "./WorkspaceTabs";
 import { useLedgerTheme } from "./Providers";
 import { HeroBanner } from "./HeroBanner";
 import { SiteFooter } from "./SiteFooter";
+import ResearchLauncher, {
+  type LaunchPayload,
+  type LauncherMode,
+  type LookbackWindow,
+} from "./ResearchLauncher";
 
 const { Header, Content } = Layout;
 const { Paragraph, Text, Title } = Typography;
@@ -118,11 +119,10 @@ export function PlatformApp() {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [discoveryQuery, setDiscoveryQuery] = useState("");
   const [windowDays, setWindowDays] = useState<7 | 30 | 90>(30);
-  const [launcherMode, setLauncherMode] = useState<"golden" | "custom">("golden");
+  const [launcherMode, setLauncherMode] = useState<LauncherMode>("golden-path");
   const [customError, setCustomError] = useState<string | null>(null);
   const [sessionJobs, setSessionJobs] = useState<ResearchJobSummary[]>([]);
   const [sessionTelegraph, setSessionTelegraph] = useState<TelegraphActivityRow[]>([]);
-  const [customForm] = Form.useForm();
 
   // Global ⌘K / Ctrl+K Command Palette shortcut
   useEffect(() => {
@@ -206,7 +206,7 @@ export function PlatformApp() {
     const customProtocolText = (customAnswers[0] ?? "").trim().toLowerCase();
 
     if (protocolChoice === 2) {
-      setLauncherMode("custom");
+      setLauncherMode("custom-evm");
       document.getElementById("liq-launcher")?.scrollIntoView({ behavior: "smooth" });
       return;
     }
@@ -219,24 +219,28 @@ export function PlatformApp() {
     launchGoldenProtocol("uniswap-v3", chosenWindow);
   };
 
-  const handleCustomSubmit = (values: {
-    name: string;
-    tokenSymbol: string;
-    networkSlug: "ethereum-mainnet" | "arbitrum-one" | "polygon-pos";
-    tokenContractAddress: string;
-    defillamaSlug?: string;
-  }) => {
+  const handleLauncherSubmit = async (payload: LaunchPayload) => {
     setCustomError(null);
-    startJobMutation.mutate({
-      windowDays,
-      customProtocol: {
-        name: values.name.trim(),
-        tokenSymbol: values.tokenSymbol.trim().toUpperCase(),
-        networkSlug: values.networkSlug,
-        tokenContractAddress: values.tokenContractAddress.trim(),
-        ...(values.defillamaSlug?.trim() ? { defillamaSlug: values.defillamaSlug.trim().toLowerCase() } : {}),
-      },
-    });
+    setWindowDays(payload.windowDays);
+    const body =
+      payload.mode === "golden-path" && payload.protocolId
+        ? { protocolSlug: payload.protocolId, windowDays: payload.windowDays }
+        : {
+            windowDays: payload.windowDays,
+            customProtocol: {
+              name: payload.targetName,
+              tokenSymbol: payload.tokenSymbol,
+              networkSlug: payload.networkSlug,
+              tokenContractAddress: payload.address,
+              ...(payload.defillamaSlug ? { defillamaSlug: payload.defillamaSlug } : {}),
+            },
+          };
+    try {
+      const res = await startJobMutation.mutateAsync(body);
+      return { jobId: res.job.id };
+    } catch {
+      return undefined;
+    }
   };
 
   const health = healthQuery.data;
@@ -821,146 +825,21 @@ export function PlatformApp() {
                 </Row>
               </div>
 
-              {/* Autonomous Protocol Research Launcher */}
-              <MagicCard gradientSize={300} radius={16}>
-              <Card
-                id="liq-launcher"
-                className="liq-magic-inner-card"
-                title={
-                  <div>
-                    <div className="liq-eyebrow">AUTONOMOUS RESEARCH LAUNCHER</div>
-                    <Title level={5} style={{ margin: "2px 0 0" }}>
-                      Select a Golden-Path Protocol or Audit Any EVM Contract
-                    </Title>
-                  </div>
-                }
-                extra={
-                  <Space wrap size={8}>
-                    <Segmented
-                      value={launcherMode}
-                      onChange={(v) => setLauncherMode(v as "golden" | "custom")}
-                      options={[
-                        { label: "Golden-Path", value: "golden" },
-                        { label: "Custom EVM", value: "custom" },
-                      ]}
-                    />
-                    <Segmented
-                      value={windowDays}
-                      onChange={(v) => setWindowDays(v as 7 | 30 | 90)}
-                      options={[
-                        { label: "7D", value: 7 },
-                        { label: "30D", value: 30 },
-                        { label: "90D", value: 90 },
-                      ]}
-                    />
-                  </Space>
-                }
-              >
-                {launcherMode === "golden" ? (
-                  <Row gutter={[16, 16]}>
-                    {goldenProtocols.map((proto: ProtocolItem) => (
-                      <Col xs={24} md={12} key={proto.slug}>
-                        <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"} style={{ height: "100%" }}>
-                          <Card size="small" className="liq-magic-inner-card" style={{ height: "100%" }}>
-                            <Space direction="vertical" size={10} style={{ width: "100%" }}>
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                                <span className="liq-eyebrow">{proto.category}</span>
-                                <VerificationBadge status="VERIFIED" />
-                              </div>
-                              <Title level={4} style={{ margin: 0 }}>
-                                {proto.name}{" "}
-                                <Text type="secondary" style={{ fontWeight: 500, fontSize: 16 }}>
-                                  ({proto.primaryToken.symbol})
-                                </Text>
-                              </Title>
-                              <Paragraph type="secondary" style={{ margin: 0, fontSize: 13.5 }}>
-                                {proto.description}
-                              </Paragraph>
-                              <Text copyable className="liq-mono liq-contract-chip" type="secondary">
-                                {proto.primaryToken.contractAddress}
-                              </Text>
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, paddingTop: 4 }}>
-                                <Text type="secondary" className="liq-mono" style={{ fontSize: 11.5 }}>
-                                  Job Cap: ${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"} Sepolia
-                                </Text>
-                                <Button
-                                  variant="default"
-                                  size="default"
-                                  loading={startJobMutation.isPending}
-                                  onClick={() => launchGoldenProtocol(proto.slug)}
-                                >
-                                  <Play />
-                                  <span>Launch {windowDays}D Analysis</span>
-                                </Button>
-                              </div>
-                            </Space>
-                          </Card>
-                        </MagicCard>
-                      </Col>
-                    ))}
-                  </Row>
-                ) : (
-                  <Form
-                    form={customForm}
-                    layout="vertical"
-                    initialValues={{ networkSlug: "ethereum-mainnet" }}
-                    onFinish={handleCustomSubmit}
-                  >
-                    <Row gutter={[14, 0]}>
-                      <Col xs={24} sm={12} md={8}>
-                        <Form.Item name="name" label="Protocol Name" rules={[{ required: true, min: 2 }]}>
-                          <Input placeholder="e.g. Lido DAO" />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} sm={12} md={8}>
-                        <Form.Item name="tokenSymbol" label="Token Symbol" rules={[{ required: true }]}>
-                          <Input placeholder="e.g. LDO" />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} md={8}>
-                        <Form.Item name="networkSlug" label="Research Network (Read-Only)">
-                          <Select
-                            options={[
-                              { value: "ethereum-mainnet", label: "Ethereum Mainnet (eip155:1)" },
-                              { value: "arbitrum-one", label: "Arbitrum One (eip155:42161)" },
-                              { value: "polygon-pos", label: "Polygon PoS (eip155:137)" },
-                            ]}
-                          />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} md={16}>
-                        <Form.Item
-                          name="tokenContractAddress"
-                          label="ERC-20 Token Contract Address (EIP-55 Validated)"
-                          rules={[
-                            { required: true },
-                            {
-                              pattern: /^0x[a-fA-F0-9]{40}$/,
-                              message: "Must be a valid 0x-prefixed 40-hex-char EVM address",
-                            },
-                          ]}
-                        >
-                          <Input className="liq-mono" placeholder="0x5A98FcBEA516Cf06857215779Fd812CA3beF1B32" />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} md={8}>
-                        <Form.Item name="defillamaSlug" label="DefiLlama Slug (Optional)">
-                          <Input placeholder="e.g. lido" />
-                        </Form.Item>
-                      </Col>
-                    </Row>
-                    <Button variant="default" size="default" type="submit" loading={startJobMutation.isPending}>
-                      <Play />
-                      <span>Start Verified Research Job</span>
-                    </Button>
-                  </Form>
-                )}
-
-                {customError && (
-                  <Alert style={{ marginTop: 14 }} type="error" showIcon message={customError} />
-                )}
-              </Card>
-              </MagicCard>
+              {/* Autonomous Protocol Research Launcher + 4-Up System Invariants */}
+              <ResearchLauncher
+                mode={launcherMode}
+                onModeChange={setLauncherMode}
+                windowRange={`${windowDays}D` as LookbackWindow}
+                onWindowRangeChange={(w) => setWindowDays(w === "7D" ? 7 : w === "90D" ? 90 : 30)}
+                maxJobBudgetUsd={health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"}
+                isLaunching={startJobMutation.isPending}
+                errorMessage={customError}
+                onLaunch={handleLauncherSubmit}
+                onOpenJob={(id) => {
+                  setActiveJobId(id);
+                  setSection("workspace");
+                }}
+              />
 
               {/* Recent Research Jobs Table */}
               {jobs.length > 0 && (
@@ -977,46 +856,6 @@ export function PlatformApp() {
                   </Card>
                 </MagicCard>
               )}
-
-              {/* Architecture Guarantees Grid */}
-              <Row gutter={[14, 14]}>
-                {[
-                  {
-                    eyebrow: "STRICT NETWORK SEPARATION",
-                    title: "Sepolia Escrow × Mainnet RO",
-                    desc: "Telegraph payments settle strictly on Ethereum Sepolia (11155111). Base Sepolia fallback is rejected in code. Supply & proxy audits read Ethereum Mainnet (1).",
-                  },
-                  {
-                    eyebrow: "BOUNDED AUTONOMY",
-                    title: "SHA-256 Idempotent Spend Caps",
-                    desc: "Transactional Payment Controller enforces MAX_JOB_BUDGET_USD, rolling 24H limits, and releases reservations on failures with zero double-spend.",
-                  },
-                  {
-                    eyebrow: "ZERO FLOAT DRIFT",
-                    title: "Deterministic decimal.js Math",
-                    desc: "All fees, take rates, growth deltas, and 6/8/18-decimal token supplies are calculated deterministically; missing figures stay UNAVAILABLE.",
-                  },
-                  {
-                    eyebrow: "TRUE CORROBORATION",
-                    title: "Operator-Host Independence",
-                    desc: "Every EvidenceRecord tracks normalized operatorHost so two miners sharing infrastructure never inflate corroboration counts.",
-                  },
-                ].map((b) => (
-                  <Col xs={24} sm={12} xl={6} key={b.title}>
-                    <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"} style={{ height: "100%" }}>
-                      <Card size="small" className="liq-magic-inner-card" style={{ height: "100%" }}>
-                        <span className="liq-eyebrow">{b.eyebrow}</span>
-                        <Title level={5} style={{ margin: "6px 0 6px" }}>
-                          {b.title}
-                        </Title>
-                        <Paragraph type="secondary" style={{ margin: 0, fontSize: 13 }}>
-                          {b.desc}
-                        </Paragraph>
-                      </Card>
-                    </MagicCard>
-                  </Col>
-                ))}
-              </Row>
             </Space>
           )}
 
