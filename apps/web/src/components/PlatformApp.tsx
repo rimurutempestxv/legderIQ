@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -17,7 +17,6 @@ import {
   Input,
   Layout,
   List,
-  Menu,
   Modal,
   Row,
   Segmented,
@@ -51,6 +50,21 @@ import {
   ThunderboltOutlined,
 } from "@ant-design/icons";
 import {
+  Activity,
+  Compass,
+  FileText,
+  House,
+  Layers,
+  Receipt,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import LiquidGlassExpandableSidebar, {
+  type GlassNavGroup,
+  type GlassNavItem,
+} from "@/components/ui/liquid-glass-expandable-sidebar";
+import {
   apiClient,
   type ProtocolItem,
   type ResearchJobSummary,
@@ -60,7 +74,7 @@ import { JobStatusBadge, VerificationBadge } from "./StatusBadge";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { useLedgerTheme } from "./Providers";
 
-const { Header, Sider, Content, Footer } = Layout;
+const { Header, Content, Footer } = Layout;
 const { Paragraph, Text, Title } = Typography;
 
 type NavSection = "overview" | "workspace" | "discovery" | "telegraph" | "reports" | "settings";
@@ -206,86 +220,105 @@ export function PlatformApp() {
     setMobileNavOpen(false);
   };
 
-  const siderContent = (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "16px 12px" }}>
-      {/* Brand Mark */}
-      <div
-        onClick={() => handleNavClick("overview")}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          padding: "4px 10px 16px",
-          cursor: "pointer",
-        }}
-      >
-        <div
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 9,
-            background: mode === "dark" ? "#3b82f6" : "#111111",
-            color: "#ffffff",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-            fontWeight: 700,
-          }}
-        >
-          <SafetyCertificateOutlined style={{ fontSize: 17 }} />
-        </div>
-        {!siderCollapsed && (
-          <div style={{ lineHeight: 1.15 }}>
-            <div style={{ fontWeight: 700, fontSize: 16, letterSpacing: "-0.02em" }}>LedgerIQ</div>
-            <div className="liq-mono" style={{ fontSize: 10, color: "var(--liq-ink-muted)" }}>
-              CRYPTO FINANCIAL INTEL
-            </div>
-          </div>
-        )}
+  const glassGroups: GlassNavGroup[] = [
+    {
+      label: "Intelligence",
+      items: [
+        { id: "overview", href: "#overview", label: "Overview", icon: <House size={17} /> },
+        {
+          id: "workspace",
+          href: "#workspace",
+          label: "Workspace",
+          icon: <Activity size={17} />,
+          badge: jobs.length > 0 ? String(jobs.length) : undefined,
+        },
+        {
+          id: "protocols-group",
+          href: "#discovery",
+          label: "Protocols",
+          icon: <Compass size={17} />,
+          children: [
+            { id: "run:uniswap-v3", href: "#uniswap-v3", label: "Uniswap v3", icon: <Sparkles size={14} />, badge: "UNI" },
+            { id: "run:aave-v3", href: "#aave-v3", label: "Aave v3", icon: <Sparkles size={14} />, badge: "AAVE" },
+            { id: "discovery", href: "#discovery", label: "Discovery", icon: <Layers size={14} /> },
+          ],
+        },
+      ],
+    },
+    {
+      label: "Infrastructure",
+      items: [
+        {
+          id: "telegraph",
+          href: "#telegraph",
+          label: "Telegraph Log",
+          icon: <Receipt size={17} />,
+          badge: allTelegraphActivity.length > 0 ? String(allTelegraphActivity.length) : undefined,
+        },
+        { id: "reports", href: "#reports", label: "Reports & PDF", icon: <FileText size={17} /> },
+        { id: "settings", href: "#settings", label: "Settings", icon: <Settings2 size={17} /> },
+      ],
+    },
+  ];
+
+  const handleGlassNavigate = (item: GlassNavItem, event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    if (item.id === "run:uniswap-v3") {
+      setMobileNavOpen(false);
+      launchGoldenProtocol("uniswap-v3");
+      return;
+    }
+    if (item.id === "run:aave-v3") {
+      setMobileNavOpen(false);
+      launchGoldenProtocol("aave-v3");
+      return;
+    }
+    if (item.id === "reviewer-profile") {
+      handleNavClick("settings");
+      return;
+    }
+    if (["overview", "workspace", "discovery", "telegraph", "reports", "settings"].includes(item.id)) {
+      handleNavClick(item.id as NavSection);
+    }
+  };
+
+  const networkGlassFooter = (
+    <div
+      style={{
+        padding: "10px 11px",
+        borderRadius: 14,
+        background: mode === "dark" ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.62)",
+        border: mode === "dark" ? "1px solid rgba(255,255,255,0.09)" : "1px solid rgba(15,23,42,0.07)",
+        display: "flex",
+        flexDirection: "column",
+        gap: 5,
+      }}
+    >
+      <span className="liq-eyebrow" style={{ fontSize: 9.5 }}>
+        NETWORK BOUNDARIES
+      </span>
+      <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
+        <span style={{ opacity: 0.65 }}>Settlement</span>
+        <strong style={{ color: mode === "dark" ? "#34d399" : "#047857" }}>Sepolia (11155111)</strong>
       </div>
-
-      {/* Navigation Menu */}
-      <Menu
-        mode="inline"
-        selectedKeys={[section]}
-        items={navItems}
-        onClick={({ key }) => handleNavClick(key as NavSection)}
-        style={{ borderInlineEnd: "none", flex: 1 }}
+      <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
+        <span style={{ opacity: 0.65 }}>Research</span>
+        <strong style={{ color: mode === "dark" ? "#60a5fa" : "#1d4ed8" }}>Mainnet RO (1)</strong>
+      </div>
+      <div
+        style={{
+          height: 1,
+          background: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.07)",
+          marginBlock: 2,
+        }}
       />
-
-      {/* Pinned Network Boundary Status Box */}
-      {!siderCollapsed && (
-        <Card
-          size="small"
-          style={{ marginTop: 12 }}
-          styles={{ body: { padding: 12 } }}
-        >
-          <Space direction="vertical" size={6} style={{ width: "100%" }}>
-            <span className="liq-eyebrow">NETWORK BOUNDARIES</span>
-            <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
-              <Text type="secondary">Settlement</Text>
-              <Text strong style={{ color: "#059669" }}>
-                Sepolia (11155111)
-              </Text>
-            </div>
-            <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
-              <Text type="secondary">Research</Text>
-              <Text strong style={{ color: "#2563eb" }}>
-                Mainnet RO (1)
-              </Text>
-            </div>
-            <Divider style={{ margin: "6px 0" }} />
-            <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
-              <Text type="secondary">24H Spend</Text>
-              <Text strong>
-                ${health?.spendGuardrails.rolling24hSpentUsd ? Number(health.spendGuardrails.rolling24hSpentUsd).toFixed(4) : "0.0000"} / $
-                {health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"}
-              </Text>
-            </div>
-          </Space>
-        </Card>
-      )}
+      <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
+        <span style={{ opacity: 0.65 }}>24H Spend</span>
+        <strong>
+          ${health?.spendGuardrails.rolling24hSpentUsd ? Number(health.spendGuardrails.rolling24hSpentUsd).toFixed(4) : "0.0000"} / $
+          {health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"}
+        </strong>
+      </div>
     </div>
   );
 
@@ -411,35 +444,80 @@ export function PlatformApp() {
   );
 
   return (
-    <Layout style={{ minHeight: "100vh" }}>
-      {/* Desktop Persistent Collapsible Sider */}
+    <Layout className="liq-glass-rail-backdrop" style={{ minHeight: "100vh" }}>
+      {/* Desktop Floating Liquid Glass Expandable Sidebar (21st.dev Optical Glass Rail) */}
       {isDesktop && (
-        <Sider
-          width={268}
-          collapsedWidth={76}
-          collapsible
-          collapsed={siderCollapsed}
-          onCollapse={setSiderCollapsed}
-          theme={mode}
-          style={{ position: "sticky", top: 0, height: "100vh", overflowY: "auto" }}
+        <div
+          style={{
+            position: "sticky",
+            top: 0,
+            height: "100vh",
+            padding: "14px 4px 14px 14px",
+            flexShrink: 0,
+            zIndex: 35,
+          }}
         >
-          {siderContent}
-        </Sider>
+          <LiquidGlassExpandableSidebar
+            groups={glassGroups}
+            brand="LedgerIQ"
+            brandSubtitle="CRYPTO FINANCIAL INTEL"
+            brandIcon={<ShieldCheck size={18} />}
+            account={{
+              id: "reviewer-profile",
+              name: authQuery.data?.user?.displayName ?? "Institutional Reviewer",
+              detail: authQuery.data?.reviewerBypass ? "Reviewer Mode • Active" : "LedgerIQ Workspace",
+              initials: "LQ",
+              href: "#settings",
+            }}
+            expanded={!siderCollapsed}
+            onExpandedChange={(exp) => setSiderCollapsed(!exp)}
+            selectionLight={1}
+            activeId={section}
+            onNavigate={handleGlassNavigate}
+            glass={{ blur: 2, edge: 0.85, distortion: 20 }}
+            dark={mode === "dark"}
+            footerExtra={networkGlassFooter}
+          />
+        </div>
       )}
 
-      {/* Mobile Slide-Out Navigation Drawer */}
+      {/* Mobile Slide-Out Liquid Glass Navigation Drawer */}
       <Drawer
         placement="left"
-        width={276}
+        width={292}
         open={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
-        styles={{ body: { padding: 0 } }}
-        title="LedgerIQ Navigation"
+        styles={{
+          body: { padding: 12, background: "transparent" },
+          wrapper: { boxShadow: "none" },
+          content: { background: "transparent", boxShadow: "none" },
+        }}
+        closable={false}
       >
-        {siderContent}
+        <LiquidGlassExpandableSidebar
+          groups={glassGroups}
+          brand="LedgerIQ"
+          brandSubtitle="CRYPTO FINANCIAL INTEL"
+          brandIcon={<ShieldCheck size={18} />}
+          account={{
+            id: "reviewer-profile",
+            name: authQuery.data?.user?.displayName ?? "Institutional Reviewer",
+            detail: authQuery.data?.reviewerBypass ? "Reviewer Mode • Active" : "LedgerIQ Workspace",
+            initials: "LQ",
+            href: "#settings",
+          }}
+          expanded={true}
+          hideCollapseToggle={true}
+          selectionLight={1}
+          activeId={section}
+          onNavigate={handleGlassNavigate}
+          glass={{ blur: 2.2, edge: 0.9, distortion: 20 }}
+          dark={mode === "dark"}
+          footerExtra={networkGlassFooter}
+        />
       </Drawer>
 
-      <Layout>
+      <Layout style={{ background: "transparent", minWidth: 0 }}>
         {/* Sticky Top Institutional Header */}
         <Header
           className="liq-sticky-header"

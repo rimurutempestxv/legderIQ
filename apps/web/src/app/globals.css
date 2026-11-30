@@ -53,6 +53,18 @@ body {
   overflow-x: hidden;
 }
 
+.liq-glass-rail-backdrop {
+  background:
+    radial-gradient(420px circle at 18% 12%, rgba(59, 130, 246, 0.14), transparent 62%),
+    radial-gradient(360px circle at 8% 85%, rgba(16, 185, 129, 0.12), transparent 62%);
+}
+
+[data-theme="dark"] .liq-glass-rail-backdrop {
+  background:
+    radial-gradient(420px circle at 18% 12%, rgba(59, 130, 246, 0.22), transparent 62%),
+    radial-gradient(360px circle at 8% 85%, rgba(16, 185, 129, 0.16), transparent 62%);
+}
+
 .liq-mono {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
