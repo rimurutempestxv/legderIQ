@@ -639,25 +639,6 @@ export default function ResearchLauncher({
         </div>
       </MagicCard>
 
-      {/* Numbered 4-Up Architecture Invariants Strip (01–04) */}
-      <div className="liq-rl-invariants-grid">
-        {SYSTEM_INVARIANTS.map((inv) => (
-          <MagicCard key={inv.index} radius={15} gradientSize={200} style={{ height: "100%" }}>
-            <div className="liq-rl-inv-card">
-              <div className="liq-rl-inv-head">
-                <span className="liq-rl-inv-num liq-mono">{inv.index}</span>
-                <span className="liq-eyebrow" style={{ fontSize: 9.5 }}>
-                  {inv.eyebrow}
-                </span>
-              </div>
-              <h3 className="liq-rl-inv-title">{inv.title}</h3>
-              <p className="liq-rl-inv-body">{inv.body}</p>
-              <span className="liq-rl-inv-tag liq-mono">{inv.tag}</span>
-            </div>
-          </MagicCard>
-        ))}
-      </div>
-
       {/* Slide-Over System Invariants & Guardrails Drawer (Esc to close) */}
       <Drawer
         open={isDrawerOpen}
