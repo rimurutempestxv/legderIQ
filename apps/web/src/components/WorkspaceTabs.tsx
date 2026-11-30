@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Badge,
-  Button,
   Card,
   Col,
   Descriptions,
@@ -30,7 +29,6 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
-  DownloadOutlined,
   ExclamationCircleOutlined,
   FileSearchOutlined,
   FileTextOutlined,
@@ -38,6 +36,8 @@ import {
   SafetyOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
+import { Download, FileSearch } from "lucide-react";
+import { Button } from "@/components/ui/icon-button-utils/button";
 import {
   apiClient,
   formatFinancialValue,
@@ -314,8 +314,9 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
       key: "inspect",
       align: "right",
       render: (_v, row) => (
-        <Button size="small" type="primary" icon={<FileSearchOutlined />} onClick={() => setInspectedEvidence(row)}>
-          Inspect
+        <Button variant="soft" size="sm" onClick={() => setInspectedEvidence(row)}>
+          <FileSearch />
+          <span>Inspect</span>
         </Button>
       ),
     },
@@ -659,11 +660,12 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
           title={reportQuery.data.report.title}
           extra={
             <Button
-              type="primary"
-              icon={<DownloadOutlined />}
+              variant="default"
+              size="sm"
               onClick={() => reportQuery.data?.report && void apiClient.downloadReportPdf(reportQuery.data.report)}
             >
-              Export PDF
+              <Download />
+              <span>Export PDF</span>
             </Button>
           }
         >

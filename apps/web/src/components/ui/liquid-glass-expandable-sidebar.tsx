@@ -2,6 +2,7 @@
 
 import { useId, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 
 export interface GlassNavItem {
   id: string;
@@ -258,55 +259,30 @@ export default function LiquidGlassExpandableSidebar({
         </div>
 
         {!hideCollapseToggle && expanded && (
-          <button
-            type="button"
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
             onClick={() => setExpanded(false)}
             aria-label="Collapse sidebar"
             title="Collapse sidebar"
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 9,
-              border: dark ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(15,23,42,0.09)",
-              background: dark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.7)",
-              color: inkMuted,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              flexShrink: 0,
-            }}
           >
             <PanelLeftClose size={15} />
-          </button>
+          </IconButton>
         )}
       </div>
 
       {/* Expand button when collapsed */}
       {!hideCollapseToggle && !expanded && (
-        <button
-          type="button"
+        <IconButton
+          variant="outline"
+          size="icon-sm"
           onClick={() => setExpanded(true)}
           aria-label="Expand sidebar"
           title="Expand sidebar"
-          style={{
-            position: "relative",
-            zIndex: 1,
-            width: 36,
-            height: 32,
-            margin: "0 auto",
-            borderRadius: 10,
-            border: dark ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(15,23,42,0.09)",
-            background: dark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.75)",
-            color: inkMuted,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-          }}
+          style={{ position: "relative", zIndex: 1, margin: "0 auto" }}
         >
           <PanelLeftOpen size={15} />
-        </button>
+        </IconButton>
       )}
 
       {/* Navigation Groups */}

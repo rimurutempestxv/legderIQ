@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Badge,
-  Button,
   Card,
   Col,
   Descriptions,
@@ -35,31 +34,34 @@ import {
   BulbOutlined,
   CompassOutlined,
   DashboardOutlined,
-  DownloadOutlined,
   FileTextOutlined,
   FundProjectionScreenOutlined,
   LockOutlined,
-  MenuOutlined,
-  MoonOutlined,
-  PlayCircleOutlined,
-  PlusOutlined,
-  SafetyCertificateOutlined,
   SearchOutlined,
   SettingOutlined,
-  SunOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
 import {
   Activity,
+  ArrowUpRight,
   Compass,
+  Download,
   FileText,
   House,
   Layers,
+  Menu,
+  Moon,
+  Play,
+  Plus,
   Receipt,
+  Search,
   Settings2,
   ShieldCheck,
   Sparkles,
+  Sun,
 } from "lucide-react";
+import { Button } from "@/components/ui/icon-button-utils/button";
+import { IconButton } from "@/components/ui/icon-button";
 import LiquidGlassExpandableSidebar, {
   type GlassNavGroup,
   type GlassNavItem,
@@ -365,14 +367,15 @@ export function PlatformApp() {
       align: "right",
       render: (_v, j) => (
         <Button
-          size="small"
-          type="primary"
+          size="sm"
+          variant="soft"
           onClick={() => {
             setActiveJobId(j.id);
             setSection("workspace");
           }}
         >
-          Open Workspace
+          <span>Open Workspace</span>
+          <ArrowUpRight />
         </Button>
       ),
     },
@@ -538,26 +541,30 @@ export function PlatformApp() {
         >
           <Space size={8}>
             {!isDesktop && (
-              <Button
-                type="text"
-                icon={<MenuOutlined />}
+              <IconButton
+                variant="ghost"
+                size="icon"
                 aria-label="Open navigation menu"
                 onClick={() => setMobileNavOpen(true)}
-              />
+              >
+                <Menu />
+              </IconButton>
             )}
             {screens.sm ? (
               <Button
-                icon={<SearchOutlined />}
+                variant="outline"
+                size="default"
                 onClick={() => setCmdOpen(true)}
                 style={{
                   width: isDesktop ? 280 : 210,
                   justifyContent: "space-between",
-                  display: "inline-flex",
-                  alignItems: "center",
                   color: "var(--liq-ink-muted)",
                 }}
               >
-                <span>Search protocols, views...</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  <Search />
+                  <span>Search protocols, views...</span>
+                </span>
                 {isDesktop && (
                   <Tag className="liq-mono" style={{ marginInlineEnd: 0, fontSize: 10.5 }}>
                     ⌘K
@@ -565,12 +572,14 @@ export function PlatformApp() {
                 )}
               </Button>
             ) : (
-              <Button
-                shape="circle"
-                icon={<SearchOutlined />}
+              <IconButton
+                variant="outline"
+                size="icon"
                 aria-label="Open command palette"
                 onClick={() => setCmdOpen(true)}
-              />
+              >
+                <Search />
+              </IconButton>
             )}
           </Space>
 
@@ -584,24 +593,26 @@ export function PlatformApp() {
             )}
 
             <Tooltip title={`Switch to ${mode === "light" ? "Dark Terminal" : "Light Editorial"} mode`}>
-              <Button
-                shape="circle"
+              <IconButton
+                variant="outline"
+                size="icon"
                 aria-label="Toggle Light/Dark theme"
-                icon={mode === "light" ? <MoonOutlined /> : <SunOutlined />}
                 onClick={toggleMode}
-              />
+              >
+                {mode === "light" ? <Moon /> : <Sun />}
+              </IconButton>
             </Tooltip>
 
             <Button
-              type="primary"
-              size={screens.sm ? "middle" : "small"}
-              icon={<PlusOutlined />}
+              variant="default"
+              size={screens.sm ? "default" : "sm"}
               onClick={() => {
                 setSection("overview");
                 document.getElementById("liq-launcher")?.scrollIntoView({ behavior: "smooth" });
               }}
             >
-              {isDesktop ? "New Analysis" : "Analyze"}
+              <Plus />
+              <span>{isDesktop ? "New Analysis" : "Analyze"}</span>
             </Button>
           </Space>
         </Header>
@@ -643,21 +654,22 @@ export function PlatformApp() {
                     </Paragraph>
                     <Space wrap size={10}>
                       <Button
-                        type="primary"
-                        size="large"
-                        icon={<PlayCircleOutlined />}
+                        variant="default"
+                        size="lg"
                         loading={startJobMutation.isPending}
                         onClick={() => launchGoldenProtocol("uniswap-v3")}
                       >
-                        Run Uniswap v3 Research
+                        <Play />
+                        <span>Run Uniswap v3 Research</span>
                       </Button>
                       <Button
-                        size="large"
-                        icon={<PlayCircleOutlined />}
+                        variant="soft"
+                        size="lg"
                         loading={startJobMutation.isPending}
                         onClick={() => launchGoldenProtocol("aave-v3")}
                       >
-                        Run Aave v3 Research
+                        <Play />
+                        <span>Run Aave v3 Research</span>
                       </Button>
                     </Space>
                   </Col>
@@ -765,12 +777,13 @@ export function PlatformApp() {
                                 Job Cap: ${health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"} Sepolia
                               </Text>
                               <Button
-                                type="primary"
-                                icon={<PlayCircleOutlined />}
+                                variant="default"
+                                size="default"
                                 loading={startJobMutation.isPending}
                                 onClick={() => launchGoldenProtocol(proto.slug)}
                               >
-                                Launch {windowDays}D Analysis
+                                <Play />
+                                <span>Launch {windowDays}D Analysis</span>
                               </Button>
                             </div>
                           </Space>
@@ -828,8 +841,9 @@ export function PlatformApp() {
                         </Form.Item>
                       </Col>
                     </Row>
-                    <Button type="primary" htmlType="submit" icon={<PlayCircleOutlined />} loading={startJobMutation.isPending}>
-                      Start Verified Research Job
+                    <Button variant="default" size="default" type="submit" loading={startJobMutation.isPending}>
+                      <Play />
+                      <span>Start Verified Research Job</span>
                     </Button>
                   </Form>
                 )}
@@ -908,10 +922,14 @@ export function PlatformApp() {
                   style={{ paddingBlock: 32 }}
                 >
                   <Space wrap>
-                    <Button type="primary" onClick={() => launchGoldenProtocol("uniswap-v3")}>
-                      Analyze Uniswap v3
+                    <Button variant="default" onClick={() => launchGoldenProtocol("uniswap-v3")}>
+                      <Play />
+                      <span>Analyze Uniswap v3</span>
                     </Button>
-                    <Button onClick={() => launchGoldenProtocol("aave-v3")}>Analyze Aave v3</Button>
+                    <Button variant="soft" onClick={() => launchGoldenProtocol("aave-v3")}>
+                      <Play />
+                      <span>Analyze Aave v3</span>
+                    </Button>
                   </Space>
                 </Empty>
               </Card>
@@ -960,12 +978,12 @@ export function PlatformApp() {
                           {p.networkSlug} • {p.primaryToken.contractAddress}
                         </Text>
                         <Button
-                          type="primary"
-                          size="small"
-                          icon={<PlayCircleOutlined />}
+                          variant="soft"
+                          size="sm"
                           onClick={() => launchGoldenProtocol(p.slug)}
                         >
-                          Run Research Job
+                          <Play />
+                          <span>Run Research Job</span>
                         </Button>
                       </Space>
                     </Card>
@@ -1058,30 +1076,32 @@ export function PlatformApp() {
                       actions={[
                         <Button
                           key="open"
-                          size="small"
+                          variant="outline"
+                          size="sm"
                           onClick={() => {
                             setActiveJobId(j.id);
                             setSection("workspace");
                           }}
                         >
-                          Open
+                          <span>Open</span>
                         </Button>,
-                        <Button
-                          key="pdf"
-                          type="primary"
-                          size="small"
-                          icon={<DownloadOutlined />}
-                          onClick={() => {
-                            const cached = queryClient.getQueryData<{ ready: boolean; report?: Parameters<typeof apiClient.downloadReportPdf>[0] }>(["report", j.id]);
-                            if (cached?.report) {
-                              void apiClient.downloadReportPdf(cached.report);
-                            } else {
-                              window.open(apiClient.getReportPdfUrl(j.id), "_blank", "noopener,noreferrer");
-                            }
-                          }}
-                        >
-                          PDF
-                        </Button>,
+                        <Tooltip key="pdf" title="Download PDF Report">
+                          <IconButton
+                            variant="default"
+                            size="icon-sm"
+                            aria-label={`Download ${j.protocol.name} PDF report`}
+                            onClick={() => {
+                              const cached = queryClient.getQueryData<{ ready: boolean; report?: Parameters<typeof apiClient.downloadReportPdf>[0] }>(["report", j.id]);
+                              if (cached?.report) {
+                                void apiClient.downloadReportPdf(cached.report);
+                              } else {
+                                window.open(apiClient.getReportPdfUrl(j.id), "_blank", "noopener,noreferrer");
+                              }
+                            }}
+                          >
+                            <Download />
+                          </IconButton>
+                        </Tooltip>,
                       ]}
                     >
                       <List.Item.Meta
