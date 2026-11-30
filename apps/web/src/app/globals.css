@@ -1,38 +1,76 @@
 /* ============================================================================
- * LedgerIQ — Institutional Ant Design v5 Adaptive Light / Dark Design System
+ * LedgerIQ — Warm Paper-Editorial Design System (Light Default / Charcoal Dark)
+ * Tuned for ApprovalCard, GlideMenu, MagicCard, Liquid Glass Sidebar & AntD v5
  * ============================================================================ */
 
 :root,
 [data-theme="light"] {
-  --liq-bg: #f6f6f4;
-  --liq-surface: #ffffff;
-  --liq-surface-subtle: #fafaf9;
-  --liq-border: #e6e6e3;
-  --liq-ink: #111111;
-  --liq-ink-secondary: #52525b;
-  --liq-ink-muted: #71717a;
-  --liq-code-bg: #111114;
-  --liq-code-fg: #f4f4f5;
-  --liq-hero-grad: linear-gradient(135deg, #ffffff 0%, #f4f6fb 55%, #eef2f9 100%);
-  --liq-glass-header: rgba(255, 255, 255, 0.84);
-  --liq-chart-grid: #e4e4e7;
-  --liq-chart-axis: #71717a;
+  --canvas: #f5f5f3;
+  --surface: #ffffff;
+  --hover: rgba(20, 20, 19, 0.048);
+  --ink: #141413;
+  --ink-2: #575753;
+  --ink-3: #8e8e88;
+  --line: rgba(20, 20, 19, 0.085);
+  --line-strong: rgba(20, 20, 19, 0.22);
+  --green: #15803d;
+  --green-tint: rgba(21, 128, 61, 0.11);
+  --shadow-card:
+    0 1px 2px rgba(20, 20, 19, 0.04),
+    0 10px 28px -8px rgba(20, 20, 19, 0.07),
+    0 0 0 1px rgba(20, 20, 19, 0.06);
+  --shadow-btn:
+    0 1px 2px rgba(20, 20, 19, 0.05),
+    0 0 0 1px rgba(20, 20, 19, 0.09);
+
+  /* Legacy aliases mapped seamlessly to the editorial tokens */
+  --liq-bg: var(--canvas);
+  --liq-surface: var(--surface);
+  --liq-surface-subtle: #fafaf8;
+  --liq-border: var(--line);
+  --liq-ink: var(--ink);
+  --liq-ink-secondary: var(--ink-2);
+  --liq-ink-muted: var(--ink-3);
+  --liq-code-bg: #141413;
+  --liq-code-fg: #f5f5f3;
+  --liq-hero-grad: linear-gradient(180deg, #ffffff 0%, #fbfbfa 100%);
+  --liq-glass-header: rgba(245, 245, 243, 0.82);
+  --liq-chart-grid: rgba(20, 20, 19, 0.08);
+  --liq-chart-axis: #787872;
 }
 
 [data-theme="dark"] {
-  --liq-bg: #06070a;
-  --liq-surface: rgba(14, 17, 25, 0.76);
-  --liq-surface-subtle: rgba(20, 24, 36, 0.72);
-  --liq-border: rgba(255, 255, 255, 0.09);
-  --liq-ink: #f8fafc;
-  --liq-ink-secondary: #94a3b8;
-  --liq-ink-muted: #64748b;
-  --liq-code-bg: rgba(6, 8, 13, 0.92);
-  --liq-code-fg: #e2e8f0;
-  --liq-hero-grad: linear-gradient(135deg, rgba(16, 20, 32, 0.82) 0%, rgba(19, 28, 48, 0.74) 55%, rgba(12, 22, 36, 0.80) 100%);
-  --liq-glass-header: rgba(8, 10, 16, 0.62);
+  --canvas: #111110;
+  --surface: #191918;
+  --hover: rgba(255, 255, 255, 0.065);
+  --ink: #f5f5f3;
+  --ink-2: #a6a6a0;
+  --ink-3: #71716b;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.24);
+  --green: #34d399;
+  --green-tint: rgba(52, 211, 153, 0.14);
+  --shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 14px 36px -10px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-btn:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+
+  --liq-bg: var(--canvas);
+  --liq-surface: rgba(25, 25, 24, 0.88);
+  --liq-surface-subtle: #20201e;
+  --liq-border: var(--line);
+  --liq-ink: var(--ink);
+  --liq-ink-secondary: var(--ink-2);
+  --liq-ink-muted: var(--ink-3);
+  --liq-code-bg: #0c0c0b;
+  --liq-code-fg: #e7e7e2;
+  --liq-hero-grad: linear-gradient(180deg, rgba(28, 28, 26, 0.94) 0%, rgba(22, 22, 21, 0.92) 100%);
+  --liq-glass-header: rgba(17, 17, 16, 0.78);
   --liq-chart-grid: rgba(255, 255, 255, 0.08);
-  --liq-chart-axis: #94a3b8;
+  --liq-chart-axis: #9a9a94;
 }
 
 *,
@@ -46,23 +84,11 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background-color: var(--liq-bg);
-  color: var(--liq-ink);
+  background-color: var(--canvas);
+  color: var(--ink);
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
-}
-
-.liq-glass-rail-backdrop {
-  background:
-    radial-gradient(420px circle at 18% 12%, rgba(59, 130, 246, 0.14), transparent 62%),
-    radial-gradient(360px circle at 8% 85%, rgba(16, 185, 129, 0.12), transparent 62%);
-}
-
-[data-theme="dark"] .liq-glass-rail-backdrop {
-  background:
-    radial-gradient(420px circle at 18% 12%, rgba(59, 130, 246, 0.22), transparent 62%),
-    radial-gradient(360px circle at 8% 85%, rgba(16, 185, 129, 0.16), transparent 62%);
 }
 
 .liq-mono {
@@ -76,17 +102,11 @@ body {
 
 .liq-eyebrow {
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--liq-ink-muted);
-}
-
-.liq-hero-card {
-  background: var(--liq-hero-grad) !important;
-  border: 1px solid var(--liq-border) !important;
-  border-radius: 16px !important;
+  color: var(--ink-3);
 }
 
 .liq-sticky-header {
@@ -96,16 +116,16 @@ body {
   background: var(--liq-glass-header) !important;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--liq-border);
+  border-bottom: 1px solid var(--line);
 }
 
 .liq-code-block {
   margin: 0;
   padding: 14px 16px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--liq-code-bg);
   color: var(--liq-code-fg);
-  border: 1px solid var(--liq-border);
+  border: 1px solid var(--line);
   font-family: var(--font-mono), monospace;
   font-size: 11.5px;
   line-height: 1.55;
@@ -113,53 +133,65 @@ body {
   max-height: 300px;
 }
 
-.liq-kpi-clickable {
-  cursor: pointer;
-  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.liq-kpi-clickable:hover {
-  transform: translateY(-2px);
-  border-color: #2563eb !important;
-}
-
-/* Clean Ant Design overrides for non-generic institutional feel */
+/* Ant Design overrides — crisp editorial cards & tables */
 .ant-card {
-  border-radius: 14px !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-radius: 16px !important;
+  box-shadow: var(--shadow-card);
+  border-color: var(--line) !important;
 }
 
 .ant-table-wrapper .ant-table-thead > tr > th {
   font-family: var(--font-mono), monospace;
-  font-size: 11px !important;
-  letter-spacing: 0.05em;
+  font-size: 10.5px !important;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
 .ant-layout-sider {
-  border-right: 1px solid var(--liq-border);
+  border-right: 1px solid var(--line);
 }
 
-/* Responsive padding helpers */
+/* Responsive canvas padding */
 .liq-main-pad {
-  padding: 24px 28px 40px;
+  padding: 26px 32px 48px;
 }
 
 @media (max-width: 768px) {
   .liq-main-pad {
-    padding: 16px 14px 32px;
+    padding: 16px 14px 36px;
   }
 }
 
 /* ============================================================================
- * 21st.dev Button & IconButton Primitive System (Adaptive Light / Dark)
+ * Button & IconButton Primitive System (Monochrome Editorial + Pill Accents)
  * ============================================================================ */
 
 @keyframes liq-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -175,18 +207,18 @@ body {
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1;
-  border-radius: 10px;
+  border-radius: 9999px;
   border: 1px solid transparent;
   cursor: pointer;
   user-select: none;
   outline: none;
   text-decoration: none;
   transition:
-    background 160ms ease,
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease,
+    background 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
     transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -203,19 +235,19 @@ body {
 
 .liq-btn:focus-visible {
   box-shadow:
-    0 0 0 2px var(--liq-bg),
-    0 0 0 4px rgba(59, 130, 246, 0.75);
+    0 0 0 2px var(--canvas),
+    0 0 0 4px var(--ink);
 }
 
 .liq-btn:disabled {
-  opacity: 0.52;
+  opacity: 0.42;
   cursor: not-allowed;
   pointer-events: none;
 }
 
 .liq-btn-spinner {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 9999px;
   border: 2px solid currentColor;
   border-right-color: transparent;
@@ -227,9 +259,8 @@ body {
 /* Sizes */
 .liq-btn--sm {
   height: 30px;
-  padding: 0 11px;
+  padding: 0 12px;
   font-size: 12.5px;
-  border-radius: 8px;
   gap: 5px;
 }
 
@@ -240,23 +271,21 @@ body {
 
 .liq-btn--md {
   height: 36px;
-  padding: 0 14px;
+  padding: 0 15px;
   font-size: 13.5px;
-  border-radius: 10px;
 }
 
 .liq-btn--lg {
-  height: 42px;
+  height: 41px;
   padding: 0 18px;
-  font-size: 14px;
-  font-weight: 600;
-  border-radius: 11px;
+  font-size: 13.5px;
+  font-weight: 500;
   gap: 8px;
 }
 
 .liq-btn--lg svg {
-  width: 16px;
-  height: 16px;
+  width: 15.5px;
+  height: 15.5px;
 }
 
 .liq-btn--icon-sm {
@@ -272,168 +301,96 @@ body {
 }
 
 .liq-btn--icon {
-  width: 36px;
-  height: 36px;
+  width: 35px;
+  height: 35px;
   padding: 0;
   border-radius: 10px;
 }
 
 .liq-btn--icon svg {
-  width: 16px;
-  height: 16px;
+  width: 15.5px;
+  height: 15.5px;
 }
 
 .liq-btn--icon-lg {
-  width: 42px;
-  height: 42px;
+  width: 41px;
+  height: 41px;
   padding: 0;
   border-radius: 11px;
 }
 
 .liq-btn--icon-lg svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
-/* Variant: default (Primary CTA) */
-.liq-btn--default {
-  background: linear-gradient(180deg, #242834 0%, #111318 100%);
-  color: #ffffff;
-  border-color: rgba(17, 19, 24, 0.9);
-  box-shadow:
-    0 2px 6px rgba(15, 23, 42, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+/* Variant: default & accent (Signature Dark Ink Pill in Light, Crisp Paper Ink in Dark) */
+.liq-btn--default,
+.liq-btn--accent {
+  background: var(--ink);
+  color: var(--canvas);
+  border-color: var(--ink);
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.14);
 }
 
-.liq-btn--default:hover:not(:disabled) {
-  background: linear-gradient(180deg, #2f3545 0%, #181b23 100%);
-  box-shadow:
-    0 4px 12px rgba(15, 23, 42, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+.liq-btn--default:hover:not(:disabled),
+.liq-btn--accent:hover:not(:disabled) {
+  opacity: 0.88;
+  box-shadow: 0 4px 12px -2px rgba(20, 20, 19, 0.22);
 }
 
-[data-theme="dark"] .liq-btn--default {
-  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
-  color: #ffffff;
-  border-color: rgba(147, 197, 253, 0.36);
-  box-shadow:
-    0 6px 20px rgba(37, 99, 235, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
-}
-
-[data-theme="dark"] .liq-btn--default:hover:not(:disabled) {
-  background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);
-  border-color: rgba(191, 219, 254, 0.5);
-  box-shadow:
-    0 8px 24px rgba(59, 130, 246, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.36);
-}
-
-/* Variant: outline (Default IconButton & glass chrome controls) */
+/* Variant: outline (Crisp elevated surface button matching ApprovalCard shadow-btn) */
 .liq-btn--outline {
-  background: rgba(255, 255, 255, 0.88);
-  color: #18181b;
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: var(--shadow-btn);
 }
 
 .liq-btn--outline:hover:not(:disabled) {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.26);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  background: var(--hover);
+  border-color: var(--line-strong);
 }
 
-[data-theme="dark"] .liq-btn--outline {
-  background: rgba(255, 255, 255, 0.045);
-  color: #f1f5f9;
-  border-color: rgba(255, 255, 255, 0.13);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow:
-    0 2px 10px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.11);
-}
-
-[data-theme="dark"] .liq-btn--outline:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.095);
-  border-color: rgba(148, 163, 184, 0.34);
-  color: #ffffff;
-  box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
-
-/* Variant: ghost */
+/* Variant: ghost (Whisper-quiet pill like Skip) */
 .liq-btn--ghost {
   background: transparent;
-  color: #3f3f46;
+  color: var(--ink-2);
   border-color: transparent;
 }
 
 .liq-btn--ghost:hover:not(:disabled) {
-  background: rgba(15, 23, 42, 0.065);
-  color: #111318;
+  background: var(--hover);
+  color: var(--ink);
 }
 
-[data-theme="dark"] .liq-btn--ghost {
-  background: transparent;
-  color: rgba(226, 232, 240, 0.78);
-  border-color: transparent;
-}
-
-[data-theme="dark"] .liq-btn--ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.085);
-  color: #ffffff;
-}
-
-/* Variant: soft (Tinted Cobalt Glass) */
+/* Variant: soft (Warm monochrome tinted surface) */
 .liq-btn--soft {
-  background: rgba(37, 99, 235, 0.09);
-  color: #1d4ed8;
-  border-color: rgba(37, 99, 235, 0.17);
+  background: var(--hover);
+  color: var(--ink);
+  border-color: var(--line);
 }
 
 .liq-btn--soft:hover:not(:disabled) {
-  background: rgba(37, 99, 235, 0.15);
-  border-color: rgba(37, 99, 235, 0.28);
-  color: #1e40af;
-}
-
-[data-theme="dark"] .liq-btn--soft {
-  background: rgba(59, 130, 246, 0.14);
-  color: #93c5fd;
-  border-color: rgba(96, 165, 250, 0.24);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: rgba(20, 20, 19, 0.085);
+  border-color: var(--line-strong);
 }
 
 [data-theme="dark"] .liq-btn--soft:hover:not(:disabled) {
-  background: rgba(59, 130, 246, 0.24);
-  border-color: rgba(147, 197, 253, 0.4);
-  color: #dbeafe;
+  background: rgba(255, 255, 255, 0.11);
+  border-color: var(--line-strong);
 }
 
 /* Variant: secondary */
 .liq-btn--secondary {
-  background: #f4f4f5;
-  color: #18181b;
-  border-color: #e4e4e7;
+  background: var(--surface);
+  color: var(--ink-2);
+  border-color: var(--line);
 }
 
 .liq-btn--secondary:hover:not(:disabled) {
-  background: #e4e4e7;
-}
-
-[data-theme="dark"] .liq-btn--secondary {
-  background: rgba(30, 41, 59, 0.72);
-  color: #e2e8f0;
-  border-color: rgba(148, 163, 184, 0.2);
-}
-
-[data-theme="dark"] .liq-btn--secondary:hover:not(:disabled) {
-  background: rgba(51, 65, 85, 0.85);
-  color: #ffffff;
+  color: var(--ink);
+  background: var(--hover);
 }
 
 /* Variant: destructive */
@@ -447,37 +404,31 @@ body {
   background: #b91c1c;
 }
 
-[data-theme="dark"] .liq-btn--destructive {
-  background: rgba(225, 29, 72, 0.22);
-  color: #fda4af;
-  border-color: rgba(251, 113, 133, 0.34);
-}
-
-[data-theme="dark"] .liq-btn--destructive:hover:not(:disabled) {
-  background: rgba(225, 29, 72, 0.34);
-  color: #ffe4e6;
-}
-
 /* ============================================================================
  * Magic UI — MagicCard Pointer-Tracking Spotlight Border & Ambient Glow
  * ============================================================================ */
 
 .liq-magic-card {
   position: relative;
-  border-radius: var(--mc-radius, 14px);
+  border-radius: var(--mc-radius, 16px);
   padding: 1px;
   overflow: hidden;
   isolation: isolate;
-  background: var(--liq-border);
+  background: var(--line);
+  box-shadow: var(--shadow-card);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
 }
 
 .liq-magic-card:hover {
-  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.14);
+  box-shadow:
+    0 2px 4px rgba(20, 20, 19, 0.05),
+    0 14px 36px -10px rgba(20, 20, 19, 0.12);
 }
 
 [data-theme="dark"] .liq-magic-card:hover {
-  box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.55), 0 0 24px -8px rgba(59, 130, 246, 0.22);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.4),
+    0 16px 40px -10px rgba(0, 0, 0, 0.65);
 }
 
 .liq-magic-border {
@@ -486,17 +437,17 @@ body {
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 280ms ease;
+  transition: opacity 260ms ease;
   background: radial-gradient(
     var(--mc-size, 220px) circle at var(--mc-x, -220px) var(--mc-y, -220px),
-    var(--mc-from, #3b82f6),
-    var(--mc-to, #10b981) 42%,
+    var(--mc-from, #141413),
+    var(--mc-to, #15803d) 45%,
     transparent 80%
   );
 }
 
 .liq-magic-card:hover .liq-magic-border {
-  opacity: 1;
+  opacity: 0.72;
 }
 
 .liq-magic-surface {
@@ -504,10 +455,8 @@ body {
   z-index: 1;
   height: 100%;
   width: 100%;
-  border-radius: calc(var(--mc-radius, 14px) - 1px);
-  background: var(--liq-surface);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  border-radius: calc(var(--mc-radius, 16px) - 1px);
+  background: var(--surface);
   overflow: hidden;
 }
 
@@ -521,16 +470,16 @@ body {
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 300ms ease;
+  transition: opacity 280ms ease;
   background: radial-gradient(
     var(--mc-size, 220px) circle at var(--mc-x, -220px) var(--mc-y, -220px),
-    var(--mc-color, #262626),
+    var(--mc-color, #d9d9d955),
     transparent 100%
   );
 }
 
 .liq-magic-card:hover .liq-magic-glow {
-  opacity: var(--mc-opacity, 0.85);
+  opacity: var(--mc-opacity, 0.7);
 }
 
 .liq-magic-content {
@@ -540,7 +489,6 @@ body {
   width: 100%;
 }
 
-/* Strip duplicate borders/backgrounds from nested Ant Design Cards inside MagicCard */
 .liq-magic-inner-card.ant-card {
   background: transparent !important;
   border: none !important;
@@ -555,4 +503,364 @@ body {
 
 .liq-magic-clickable:hover {
   transform: translateY(-2px);
+}
+
+/* ============================================================================
+ * GlideMenu & Human-in-the-Loop ApprovalCard (Odometer + Vertical Slide)
+ * ============================================================================ */
+
+.liq-glide-menu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.liq-glide-highlight {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  border-radius: 9px;
+  background: var(--hover);
+  pointer-events: none;
+  transition:
+    transform 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+  will-change: transform, height;
+}
+
+.liq-ap-wrap {
+  width: 100%;
+  max-width: 390px;
+}
+
+.liq-ap-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--line);
+  animation: fade-up 380ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.liq-ap-dismiss {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 10;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.liq-ap-dismiss:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.liq-ap-pad {
+  padding: 16px 16px 14px;
+}
+
+.liq-ap-eyebrow {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 6px;
+}
+
+.liq-ap-viewport {
+  overflow: hidden;
+}
+
+.liq-ap-track {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  will-change: transform;
+}
+
+.liq-ap-question {
+  padding-right: 28px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.liq-ap-options {
+  margin-top: 10px;
+}
+
+.liq-ap-row {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px 6px 6px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.liq-ap-input-row {
+  cursor: text;
+}
+
+.liq-ap-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  color: transparent;
+  transition: background-color 180ms ease, box-shadow 180ms ease, color 180ms ease;
+}
+
+.liq-ap-indicator.is-radio {
+  border-radius: 9999px;
+}
+
+.liq-ap-indicator.is-check {
+  border-radius: 5px;
+}
+
+.liq-ap-indicator.is-on {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--canvas);
+}
+
+.liq-ap-radio-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--canvas);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.liq-ap-option-label {
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--ink-2);
+  transition: color 180ms ease;
+}
+
+.liq-ap-option-label.is-on {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.liq-ap-custom-input {
+  min-width: 0;
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding-left: 4px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--ink);
+  outline: none;
+}
+
+.liq-ap-custom-input::placeholder {
+  color: var(--ink-3);
+}
+
+.liq-ap-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--liq-surface-subtle);
+}
+
+.liq-ap-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-3);
+}
+
+.liq-ap-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.liq-ap-step-btn:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.liq-ap-step-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.liq-ap-counter {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--ink-3);
+}
+
+.liq-ap-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.liq-ap-return {
+  font-size: 11px;
+  opacity: 0.72;
+  margin-left: 1px;
+}
+
+.liq-ap-reopen {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 8px 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: var(--shadow-btn);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.liq-ap-reopen:hover {
+  background: var(--hover);
+}
+
+.liq-ap-sent {
+  display: flex;
+  width: 100%;
+  max-width: 390px;
+  align-items: center;
+  gap: 12px;
+  animation: pop-in 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.liq-ap-sent-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 9999px;
+  background: var(--green-tint);
+  padding: 5px 12px 5px 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--green);
+}
+
+.liq-ap-sent-check {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--green);
+  color: #ffffff;
+}
+
+.liq-ap-reset {
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.liq-ap-reset:hover {
+  color: var(--ink);
+}
+
+/* Editorial hero stat strip */
+.liq-stat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.liq-stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.liq-stat-value {
+  font-family: var(--font-mono), monospace;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.liq-stat-label {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.liq-emerald-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--green-tint);
+  color: var(--green);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.liq-emerald-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--green);
 }

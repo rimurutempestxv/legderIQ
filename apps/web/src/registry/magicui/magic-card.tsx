@@ -35,9 +35,9 @@ export function MagicCard({
   const resolvedColor =
     gradientColor ?? (mode === "dark" ? "#262626" : "#D9D9D955");
   const resolvedFrom =
-    gradientFrom ?? (mode === "dark" ? "#3b82f6" : "#2563eb");
+    gradientFrom ?? (mode === "dark" ? "#d4d4ce" : "#141413");
   const resolvedTo =
-    gradientTo ?? (mode === "dark" ? "#10b981" : "#6366f1");
+    gradientTo ?? (mode === "dark" ? "#34d399" : "#15803d");
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {

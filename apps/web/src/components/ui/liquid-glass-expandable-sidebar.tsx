@@ -116,20 +116,20 @@ export default function LiquidGlassExpandableSidebar({
   };
 
   const surfaceBg = dark
-    ? "linear-gradient(160deg, rgba(28, 30, 38, 0.78) 0%, rgba(15, 16, 22, 0.72) 55%, rgba(20, 24, 34, 0.80) 100%)"
-    : "linear-gradient(160deg, rgba(255, 255, 255, 0.82) 0%, rgba(246, 248, 252, 0.74) 55%, rgba(255, 255, 255, 0.86) 100%)";
+    ? "linear-gradient(160deg, rgba(28, 28, 26, 0.86) 0%, rgba(20, 20, 19, 0.84) 55%, rgba(24, 24, 22, 0.88) 100%)"
+    : "linear-gradient(160deg, rgba(255, 255, 255, 0.90) 0%, rgba(250, 250, 248, 0.84) 55%, rgba(255, 255, 255, 0.92) 100%)";
 
   const outerShadow = dark
-    ? `0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, ${(0.22 * edgeOpacity).toFixed(2)}), inset 0 -1px 0 rgba(255, 255, 255, ${(0.08 * edgeOpacity).toFixed(2)})`
-    : `0 18px 46px rgba(15, 23, 42, 0.08), inset 0 1.5px 0 rgba(255, 255, 255, ${(0.95 * edgeOpacity).toFixed(2)}), inset 0 -1px 0 rgba(15, 23, 42, 0.06)`;
+    ? `0 18px 44px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, ${(0.14 * edgeOpacity).toFixed(2)}), inset 0 -1px 0 rgba(255, 255, 255, ${(0.06 * edgeOpacity).toFixed(2)})`
+    : `0 1px 2px rgba(20, 20, 19, 0.04), 0 12px 32px -8px rgba(20, 20, 19, 0.08), inset 0 1px 0 rgba(255, 255, 255, ${(0.95 * edgeOpacity).toFixed(2)})`;
 
   const rimBorder = dark
-    ? `1px solid rgba(255, 255, 255, ${(0.14 * edgeOpacity).toFixed(2)})`
-    : `1px solid rgba(15, 23, 42, ${(0.11 * edgeOpacity).toFixed(2)})`;
+    ? `1px solid rgba(255, 255, 255, ${(0.11 * edgeOpacity).toFixed(2)})`
+    : `1px solid rgba(20, 20, 19, ${(0.09 * edgeOpacity).toFixed(2)})`;
 
-  const inkPrimary = dark ? "#fafafa" : "#111318";
-  const inkMuted = dark ? "rgba(228, 228, 231, 0.62)" : "rgba(17, 19, 24, 0.56)";
-  const groupLabelColor = dark ? "rgba(228, 228, 231, 0.44)" : "rgba(17, 19, 24, 0.44)";
+  const inkPrimary = dark ? "#f5f5f3" : "#141413";
+  const inkMuted = dark ? "rgba(245, 245, 243, 0.62)" : "rgba(20, 20, 19, 0.56)";
+  const groupLabelColor = dark ? "rgba(245, 245, 243, 0.40)" : "rgba(20, 20, 19, 0.42)";
 
   return (
     <aside
@@ -215,16 +215,16 @@ export default function LiquidGlassExpandableSidebar({
               height: 34,
               borderRadius: 11,
               background: dark
-                ? "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)"
-                : "linear-gradient(135deg, #18181b 0%, #27272a 100%)",
-              color: "#ffffff",
+                ? "#f5f5f3"
+                : "#141413",
+              color: dark ? "#141413" : "#ffffff",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
               boxShadow: dark
-                ? "0 6px 18px rgba(59,130,246,0.35), inset 0 1px 0 rgba(255,255,255,0.35)"
-                : "0 6px 16px rgba(17,19,24,0.22), inset 0 1px 0 rgba(255,255,255,0.28)",
+                ? "0 4px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.65)"
+                : "0 4px 12px rgba(20,20,19,0.16), inset 0 1px 0 rgba(255,255,255,0.22)",
             }}
           >
             {brandIcon}
@@ -348,18 +348,18 @@ export default function LiquidGlassExpandableSidebar({
                       color: isActive ? inkPrimary : hasActiveChild ? inkPrimary : inkMuted,
                       background: isActive
                         ? dark
-                          ? `linear-gradient(135deg, rgba(59, 130, 246, ${(0.28 * selGlow).toFixed(2)}) 0%, rgba(255, 255, 255, ${(0.10 * selGlow).toFixed(2)}) 100%)`
-                          : `linear-gradient(135deg, rgba(255, 255, 255, ${(0.96 * selGlow).toFixed(2)}) 0%, rgba(235, 243, 255, ${(0.88 * selGlow).toFixed(2)}) 100%)`
+                          ? `rgba(255, 255, 255, ${(0.095 * selGlow).toFixed(2)})`
+                          : `rgba(255, 255, 255, ${(0.96 * selGlow).toFixed(2)})`
                         : "transparent",
                       border: isActive
                         ? dark
-                          ? `1px solid rgba(147, 197, 253, ${(0.32 * selGlow).toFixed(2)})`
-                          : `1px solid rgba(37, 99, 235, ${(0.22 * selGlow).toFixed(2)})`
+                          ? `1px solid rgba(255, 255, 255, ${(0.14 * selGlow).toFixed(2)})`
+                          : `1px solid rgba(20, 20, 19, ${(0.10 * selGlow).toFixed(2)})`
                         : "1px solid transparent",
                       boxShadow: isActive
                         ? dark
-                          ? `0 6px 20px rgba(37, 99, 235, ${(0.22 * selGlow).toFixed(2)}), inset 0 1px 0 rgba(255,255,255,0.22)`
-                          : `0 6px 18px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255,255,255,0.95)`
+                          ? `0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255,255,255,0.12)`
+                          : `0 1px 2px rgba(20, 20, 19, 0.05), 0 4px 12px -4px rgba(20, 20, 19, 0.08)`
                         : "none",
                       transition: "background 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease",
                     }}
@@ -373,7 +373,7 @@ export default function LiquidGlassExpandableSidebar({
                           alignItems: "center",
                           justifyContent: "center",
                           flexShrink: 0,
-                          color: isActive ? (dark ? "#93c5fd" : "#1d4ed8") : "inherit",
+                          color: isActive ? inkPrimary : "inherit",
                         }}
                       >
                         {item.icon}
@@ -455,13 +455,13 @@ export default function LiquidGlassExpandableSidebar({
                               color: childActive ? inkPrimary : inkMuted,
                               background: childActive
                                 ? dark
-                                  ? "rgba(59, 130, 246, 0.22)"
-                                  : "rgba(255, 255, 255, 0.9)"
+                                  ? "rgba(255, 255, 255, 0.08)"
+                                  : "rgba(255, 255, 255, 0.92)"
                                 : "transparent",
                               border: childActive
                                 ? dark
-                                  ? "1px solid rgba(147,197,253,0.28)"
-                                  : "1px solid rgba(37,99,235,0.18)"
+                                  ? "1px solid rgba(255,255,255,0.14)"
+                                  : "1px solid rgba(20,20,19,0.10)"
                                 : "1px solid transparent",
                               transition: "background 150ms ease, color 150ms ease",
                             }}
@@ -538,8 +538,8 @@ export default function LiquidGlassExpandableSidebar({
               width: 30,
               height: 30,
               borderRadius: 9999,
-              background: dark ? "rgba(59,130,246,0.25)" : "#111318",
-              color: "#ffffff",
+              background: dark ? "#f5f5f3" : "#141413",
+              color: dark ? "#141413" : "#ffffff",
               fontSize: 11,
               fontWeight: 700,
               display: "inline-flex",

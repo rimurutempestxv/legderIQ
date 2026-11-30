@@ -36,19 +36,19 @@ export function Providers({ children }: { children: ReactNode }) {
       }),
   );
 
-  const [mode, setModeState] = useState<ThemeMode>("dark");
+  const [mode, setModeState] = useState<ThemeMode>("light");
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem("ledgeriq-theme") as ThemeMode | null;
+      const saved = window.localStorage.getItem("ledgeriq-theme-v2") as ThemeMode | null;
       if (saved === "light" || saved === "dark") {
         setModeState(saved);
         document.body.setAttribute("data-theme", saved);
       } else {
-        document.body.setAttribute("data-theme", "dark");
+        document.body.setAttribute("data-theme", "light");
       }
     } catch {
-      document.body.setAttribute("data-theme", "dark");
+      document.body.setAttribute("data-theme", "light");
     }
   }, []);
 
@@ -56,7 +56,7 @@ export function Providers({ children }: { children: ReactNode }) {
     setModeState(next);
     document.body.setAttribute("data-theme", next);
     try {
-      window.localStorage.setItem("ledgeriq-theme", next);
+      window.localStorage.setItem("ledgeriq-theme-v2", next);
     } catch {
       // ignore
     }
@@ -69,50 +69,61 @@ export function Providers({ children }: { children: ReactNode }) {
     return {
       algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
       token: {
-        // Non-generic institutional palette (crisp obsidian / cobalt instead of default AntD blue)
-        colorPrimary: isDark ? "#3b82f6" : "#111111",
-        colorInfo: "#2563eb",
-        colorSuccess: "#059669",
-        colorWarning: "#d97706",
-        colorError: "#e11d48",
+        // Warm paper-editorial monochrome palette + crisp emerald accent
+        colorPrimary: isDark ? "#f5f5f3" : "#141413",
+        colorInfo: isDark ? "#a6a6a0" : "#575753",
+        colorSuccess: isDark ? "#34d399" : "#15803d",
+        colorWarning: isDark ? "#fbbf24" : "#b45309",
+        colorError: isDark ? "#fb7185" : "#dc2626",
         borderRadius: 10,
-        borderRadiusLG: 14,
+        borderRadiusLG: 16,
         fontFamily: 'var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         fontFamilyCode: "var(--font-mono), ui-monospace, SFMono-Regular, monospace",
         colorBgLayout: "transparent",
-        colorBgContainer: isDark ? "rgba(14, 17, 25, 0.76)" : "rgba(255, 255, 255, 0.86)",
-        colorBgElevated: isDark ? "#131722" : "#ffffff",
-        colorBorder: isDark ? "rgba(255, 255, 255, 0.09)" : "#e4e4e7",
-        colorBorderSecondary: isDark ? "rgba(255, 255, 255, 0.06)" : "#efefe9",
-        colorText: isDark ? "#f8fafc" : "#111111",
-        colorTextSecondary: isDark ? "#94a3b8" : "#52525b",
-        controlHeight: 38,
+        colorBgContainer: isDark ? "#191918" : "#ffffff",
+        colorBgElevated: isDark ? "#20201e" : "#ffffff",
+        colorBorder: isDark ? "rgba(255, 255, 255, 0.09)" : "rgba(20, 20, 19, 0.09)",
+        colorBorderSecondary: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(20, 20, 19, 0.06)",
+        colorText: isDark ? "#f5f5f3" : "#141413",
+        colorTextSecondary: isDark ? "#a6a6a0" : "#575753",
+        colorTextTertiary: isDark ? "#71716b" : "#8e8e88",
+        controlHeight: 36,
       },
       components: {
         Layout: {
           siderBg: "transparent",
-          headerBg: isDark ? "rgba(9, 11, 18, 0.62)" : "rgba(255, 255, 255, 0.78)",
+          headerBg: isDark ? "rgba(17, 17, 16, 0.78)" : "rgba(245, 245, 243, 0.82)",
           bodyBg: "transparent",
           footerBg: "transparent",
         },
         Menu: {
           itemBg: "transparent",
           subMenuItemBg: "transparent",
-          itemSelectedBg: isDark ? "#1d2433" : "#f1f1ee",
-          itemSelectedColor: isDark ? "#fafafa" : "#111111",
-          itemHoverBg: isDark ? "#18181f" : "#f6f6f4",
+          itemSelectedBg: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(20, 20, 19, 0.06)",
+          itemSelectedColor: isDark ? "#f5f5f3" : "#141413",
+          itemHoverBg: isDark ? "rgba(255, 255, 255, 0.05)" : "rgba(20, 20, 19, 0.04)",
           itemBorderRadius: 10,
         },
         Card: {
           headerBg: "transparent",
         },
+        Segmented: {
+          trackBg: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(20, 20, 19, 0.05)",
+          itemSelectedBg: isDark ? "#262624" : "#ffffff",
+          itemSelectedColor: isDark ? "#f5f5f3" : "#141413",
+        },
         Table: {
-          headerBg: isDark ? "#16161b" : "#fafaf9",
-          rowHoverBg: isDark ? "#18181f" : "#fafaf8",
+          headerBg: isDark ? "#1d1d1b" : "#fafaf8",
+          rowHoverBg: isDark ? "rgba(255, 255, 255, 0.035)" : "rgba(20, 20, 19, 0.025)",
+        },
+        Tabs: {
+          inkBarColor: isDark ? "#f5f5f3" : "#141413",
+          itemSelectedColor: isDark ? "#f5f5f3" : "#141413",
+          itemHoverColor: isDark ? "#ffffff" : "#141413",
         },
         Button: {
           primaryShadow: "none",
-          fontWeight: 600,
+          fontWeight: 500,
         },
       },
     };

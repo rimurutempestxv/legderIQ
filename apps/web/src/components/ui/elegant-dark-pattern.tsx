@@ -5,18 +5,18 @@ import type { ReactNode } from "react";
 export interface DarkGradientBgProps {
   children: ReactNode;
   className?: string;
-  /** Switches to an airy subtle pattern when user explicitly toggles Light mode; defaults to Dark. */
+  /** Warm paper-editorial canvas by default ("light"), with matte charcoal ("dark") companion. */
   variant?: "dark" | "light";
 }
 
 /**
- * Clean, institutional dark gradient background with subtle geometric grid,
- * radial atmospheric lighting, and fine texture engineered for liquid-glass overlays.
+ * Architectural editorial canvas background tuned for floating paper surfaces,
+ * whisper-soft shadow cards, and liquid-glass navigation chrome.
  */
 export function DarkGradientBg({
   children,
   className,
-  variant = "dark",
+  variant = "light",
 }: DarkGradientBgProps) {
   const isDark = variant === "dark";
 
@@ -28,23 +28,22 @@ export function DarkGradientBg({
         minHeight: "100vh",
         width: "100%",
         isolation: "isolate",
-        backgroundColor: isDark ? "#06070a" : "#f6f6f4",
+        backgroundColor: isDark ? "#111110" : "#f5f5f3",
         backgroundImage: isDark
           ? [
-              "radial-gradient(ellipse 80% 55% at 14% 8%, rgba(56, 114, 246, 0.20), transparent 60%)",
-              "radial-gradient(ellipse 65% 50% at 86% 18%, rgba(16, 185, 129, 0.12), transparent 58%)",
-              "radial-gradient(ellipse 70% 55% at 52% 96%, rgba(99, 102, 241, 0.14), transparent 62%)",
-              "linear-gradient(180deg, #07090f 0%, #0a0d16 48%, #06080d 100%)",
+              "radial-gradient(ellipse 75% 50% at 18% 6%, rgba(255, 255, 255, 0.045), transparent 58%)",
+              "radial-gradient(ellipse 55% 45% at 88% 14%, rgba(52, 211, 153, 0.045), transparent 55%)",
+              "linear-gradient(180deg, #121211 0%, #10100f 55%, #0e0e0d 100%)",
             ].join(", ")
           : [
-              "radial-gradient(ellipse 75% 50% at 15% 10%, rgba(59, 130, 246, 0.10), transparent 60%)",
-              "radial-gradient(ellipse 60% 45% at 85% 85%, rgba(16, 185, 129, 0.08), transparent 60%)",
-              "linear-gradient(180deg, #fafafa 0%, #f5f5f3 50%, #eef2f7 100%)",
+              "radial-gradient(ellipse 70% 45% at 20% 0%, rgba(255, 255, 255, 0.9), transparent 60%)",
+              "radial-gradient(ellipse 55% 40% at 86% 12%, rgba(21, 128, 61, 0.035), transparent 58%)",
+              "linear-gradient(180deg, #f7f7f5 0%, #f4f4f1 55%, #f1f1ee 100%)",
             ].join(", "),
         backgroundAttachment: "fixed",
       }}
     >
-      {/* Subtle architectural hairline grid pattern with soft radial vignette mask */}
+      {/* Whisper-subtle micro-dot texture */}
       <div
         aria-hidden="true"
         style={{
@@ -53,33 +52,16 @@ export function DarkGradientBg({
           zIndex: -2,
           pointerEvents: "none",
           backgroundImage: isDark
-            ? "linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px)"
-            : "linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px)",
-          backgroundSize: "48px 48px",
-          maskImage: "radial-gradient(ellipse 90% 80% at 50% 35%, #000 35%, transparent 100%)",
-          WebkitMaskImage: "radial-gradient(ellipse 90% 80% at 50% 35%, #000 35%, transparent 100%)",
-        }}
-      />
-
-      {/* Micro-dot intersection sparkle layer for tactile depth */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: -1,
-          pointerEvents: "none",
-          backgroundImage: isDark
-            ? "radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px)"
-            : "radial-gradient(rgba(15, 23, 42, 0.10) 1px, transparent 1px)",
+            ? "radial-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px)"
+            : "radial-gradient(rgba(20, 20, 19, 0.065) 1px, transparent 1px)",
           backgroundSize: "24px 24px",
-          opacity: isDark ? 0.55 : 0.45,
-          maskImage: "radial-gradient(ellipse 85% 75% at 25% 20%, #000 20%, transparent 90%)",
-          WebkitMaskImage: "radial-gradient(ellipse 85% 75% at 25% 20%, #000 20%, transparent 90%)",
+          opacity: isDark ? 0.5 : 0.55,
+          maskImage: "radial-gradient(ellipse 90% 80% at 50% 25%, #000 25%, transparent 100%)",
+          WebkitMaskImage: "radial-gradient(ellipse 90% 80% at 50% 25%, #000 25%, transparent 100%)",
         }}
       />
 
-      {/* Subtle fine grain SVG overlay preventing gradient banding */}
+      {/* Fine paper grain overlay */}
       <div
         aria-hidden="true"
         style={{
@@ -87,7 +69,7 @@ export function DarkGradientBg({
           inset: 0,
           zIndex: -1,
           pointerEvents: "none",
-          opacity: isDark ? 0.035 : 0.02,
+          opacity: isDark ? 0.03 : 0.018,
           backgroundImage:
             "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
         }}

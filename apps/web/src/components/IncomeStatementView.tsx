@@ -250,22 +250,22 @@ export function IncomeStatementView({
               <AreaChart data={chartData} margin={{ top: 10, right: 16, left: 4, bottom: 0 }}>
                 <defs>
                   <linearGradient id="liqGrossFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#2563eb" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#2563eb" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor={isDark ? "#e7e7e2" : "#141413"} stopOpacity={0.22} />
+                    <stop offset="95%" stopColor={isDark ? "#e7e7e2" : "#141413"} stopOpacity={0.02} />
                   </linearGradient>
                   <linearGradient id="liqNetFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#059669" stopOpacity={0.34} />
-                    <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor={isDark ? "#34d399" : "#15803d"} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={isDark ? "#34d399" : "#15803d"} stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#27272a" : "#e4e4e7"} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "rgba(255,255,255,0.08)" : "rgba(20,20,19,0.08)"} />
                 <XAxis
                   dataKey="period"
-                  tick={{ fontSize: 11, fill: isDark ? "#a1a1aa" : "#71717a" }}
+                  tick={{ fontSize: 11, fill: isDark ? "#a6a6a0" : "#787872" }}
                   minTickGap={26}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: isDark ? "#a1a1aa" : "#71717a" }}
+                  tick={{ fontSize: 11, fill: isDark ? "#a6a6a0" : "#787872" }}
                   tickFormatter={(v: number) =>
                     v >= 1_000_000
                       ? `$${(v / 1_000_000).toFixed(1)}M`
@@ -276,10 +276,10 @@ export function IncomeStatementView({
                 />
                 <RechartsTooltip
                   contentStyle={{
-                    borderRadius: 10,
-                    background: isDark ? "#18181d" : "#ffffff",
-                    border: `1px solid ${isDark ? "#27272a" : "#e4e4e7"}`,
-                    color: isDark ? "#fafafa" : "#111111",
+                    borderRadius: 12,
+                    background: isDark ? "#191918" : "#ffffff",
+                    border: `1px solid ${isDark ? "rgba(255,255,255,0.1)" : "rgba(20,20,19,0.09)"}`,
+                    color: isDark ? "#f5f5f3" : "#141413",
                     fontSize: 12.5,
                   }}
                   formatter={(val: unknown, name: string) => [
@@ -295,14 +295,14 @@ export function IncomeStatementView({
                 <Area
                   type="monotone"
                   dataKey="grossFees"
-                  stroke="#2563eb"
+                  stroke={isDark ? "#e7e7e2" : "#141413"}
                   strokeWidth={2}
                   fill="url(#liqGrossFill)"
                 />
                 <Area
                   type="monotone"
                   dataKey="netRevenue"
-                  stroke="#059669"
+                  stroke={isDark ? "#34d399" : "#15803d"}
                   strokeWidth={2}
                   fill="url(#liqNetFill)"
                 />

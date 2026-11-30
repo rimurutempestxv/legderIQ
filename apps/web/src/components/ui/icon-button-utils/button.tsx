@@ -8,6 +8,7 @@ const buttonVariants = cva("liq-btn", {
   variants: {
     variant: {
       default: "liq-btn--default",
+      accent: "liq-btn--accent",
       outline: "liq-btn--outline",
       ghost: "liq-btn--ghost",
       soft: "liq-btn--soft",

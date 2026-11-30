@@ -4,7 +4,6 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
-  Badge,
   Card,
   Col,
   Descriptions,
@@ -21,7 +20,6 @@ import {
   Segmented,
   Select,
   Space,
-  Statistic,
   Table,
   Tag,
   Tooltip,
@@ -39,7 +37,6 @@ import {
   LockOutlined,
   SearchOutlined,
   SettingOutlined,
-  ThunderboltOutlined,
 } from "@ant-design/icons";
 import {
   Activity,
@@ -63,6 +60,7 @@ import {
 import { Button } from "@/components/ui/icon-button-utils/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { MagicCard } from "@/registry/magicui/magic-card";
+import ApprovalCard, { RollingDigits, type ApprovalQuestion } from "@/components/ui/approval-card";
 import LiquidGlassExpandableSidebar, {
   type GlassNavGroup,
   type GlassNavItem,
@@ -82,6 +80,28 @@ const { Header, Content, Footer } = Layout;
 const { Paragraph, Text, Title } = Typography;
 
 type NavSection = "overview" | "workspace" | "discovery" | "telegraph" | "reports" | "settings";
+
+const RESEARCH_PLANNER_QUESTIONS: ApprovalQuestion[] = [
+  {
+    q: "Which protocol should LedgerIQ audit?",
+    type: "radio",
+    options: ["Uniswap v3 (UNI)", "Aave v3 (AAVE)", "Custom EVM contract"],
+  },
+  {
+    q: "Which evidence layers should we include?",
+    type: "check",
+    options: [
+      "Deterministic Income Statement",
+      "Telegraph Sepolia Escrow",
+      "Wash Activity & Supply Audit",
+    ],
+  },
+  {
+    q: "Select the reporting window",
+    type: "radio",
+    options: ["7-Day Sprint", "30-Day Institutional", "90-Day Quarterly"],
+  },
+];
 
 export function PlatformApp() {
   const queryClient = useQueryClient();
@@ -167,9 +187,35 @@ export function PlatformApp() {
     },
   });
 
-  const launchGoldenProtocol = (slug: string) => {
+  const launchGoldenProtocol = (slug: string, overrideWindowDays?: 7 | 30 | 90) => {
     setCustomError(null);
-    startJobMutation.mutate({ protocolSlug: slug, windowDays });
+    startJobMutation.mutate({ protocolSlug: slug, windowDays: overrideWindowDays ?? windowDays });
+  };
+
+  const handleApprovalSubmitted = (
+    answers: Record<number, number[]>,
+    customAnswers: Record<number, string>,
+  ) => {
+    const windowChoice = answers[2]?.[0];
+    const chosenWindow: 7 | 30 | 90 =
+      windowChoice === 0 ? 7 : windowChoice === 2 ? 90 : 30;
+    setWindowDays(chosenWindow);
+
+    const protocolChoice = answers[0]?.[0];
+    const customProtocolText = (customAnswers[0] ?? "").trim().toLowerCase();
+
+    if (protocolChoice === 2) {
+      setLauncherMode("custom");
+      document.getElementById("liq-launcher")?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+
+    if (protocolChoice === 1 || customProtocolText.includes("aave")) {
+      launchGoldenProtocol("aave-v3", chosenWindow);
+      return;
+    }
+
+    launchGoldenProtocol("uniswap-v3", chosenWindow);
   };
 
   const handleCustomSubmit = (values: {
@@ -303,11 +349,11 @@ export function PlatformApp() {
       </span>
       <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
         <span style={{ opacity: 0.65 }}>Settlement</span>
-        <strong style={{ color: mode === "dark" ? "#34d399" : "#047857" }}>Sepolia (11155111)</strong>
+        <strong style={{ color: "var(--green)" }}>Sepolia (11155111)</strong>
       </div>
       <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
         <span style={{ opacity: 0.65 }}>Research</span>
-        <strong style={{ color: mode === "dark" ? "#60a5fa" : "#1d4ed8" }}>Mainnet RO (1)</strong>
+        <strong style={{ color: "var(--ink)" }}>Mainnet RO (1)</strong>
       </div>
       <div
         style={{
@@ -587,9 +633,10 @@ export function PlatformApp() {
           <Space size={8}>
             {isDesktop && (
               <Tooltip title="Settlement Layer: Ethereum Sepolia (eip155:11155111) | Research Layer: Ethereum Mainnet Read-Only (eip155:1)">
-                <Tag className="liq-mono" style={{ marginInlineEnd: 0, padding: "4px 10px", borderRadius: 9999 }}>
-                  <Badge status="success" /> Sepolia Escrow | Mainnet RO
-                </Tag>
+                <span className="liq-emerald-pill">
+                  <span className="liq-emerald-dot" />
+                  <span>Sepolia Escrow · Mainnet RO</span>
+                </span>
               </Tooltip>
             )}
 
@@ -625,111 +672,122 @@ export function PlatformApp() {
           {/* --------------------------------------------------------------- */}
           {section === "overview" && (
             <Space direction="vertical" size={22} style={{ width: "100%" }}>
-              {/* Institutional Hero Banner */}
-              <MagicCard
-                className="liq-magic-card--hero"
-                radius={16}
-                gradientSize={320}
-                gradientColor={mode === "dark" ? "rgba(59, 130, 246, 0.14)" : "#D9D9D955"}
-              >
-                <Card className="liq-magic-inner-card">
-                  <Row gutter={[24, 24]} align="middle">
-                    <Col xs={24} lg={15}>
-                      <Space size={8} wrap style={{ marginBottom: 12 }}>
-                        <Tag color="processing" icon={<ThunderboltOutlined />} className="liq-mono">
-                          TELEGRAPH PROTOCOL • EPOCH #{catalogQuery.data?.epoch?.current_epoch ?? "…"}
-                        </Tag>
-                        <Tag className="liq-mono">
-                          {catalogQuery.data?.totalCanonicalIntents ?? 136} CANONICAL INTENTS
-                        </Tag>
-                      </Space>
-                      <Title
-                        level={1}
-                        style={{
-                          margin: "0 0 12px",
-                          fontSize: isDesktop ? 40 : 28,
-                          lineHeight: 1.15,
-                          letterSpacing: "-0.03em",
-                        }}
-                      >
-                        Evidence-backed crypto financial intelligence.
-                      </Title>
-                      <Paragraph style={{ fontSize: 15.5, color: "var(--liq-ink-secondary)", maxWidth: 640, marginBottom: 20 }}>
-                        Generate deterministic <Text code>decimal.js</Text> token income statements combining autonomous{" "}
-                        <strong>Telegraph Protocol</strong> intelligence (Ethereum Sepolia escrow), live read-only{" "}
-                        <strong>Ethereum Mainnet</strong> <Text code>viem</Text> supply &amp; proxy audits, and DefiLlama / CoinGecko baselines.
-                      </Paragraph>
-                      <Space wrap size={10}>
-                        <Button
-                          variant="default"
-                          size="lg"
-                          loading={startJobMutation.isPending}
-                          onClick={() => launchGoldenProtocol("uniswap-v3")}
-                        >
-                          <Play />
-                          <span>Run Uniswap v3 Research</span>
-                        </Button>
-                        <Button
-                          variant="soft"
-                          size="lg"
-                          loading={startJobMutation.isPending}
-                          onClick={() => launchGoldenProtocol("aave-v3")}
-                        >
-                          <Play />
-                          <span>Run Aave v3 Research</span>
-                        </Button>
-                      </Space>
-                    </Col>
+              {/* Editorial Split Hero + Human-in-the-Loop Research Planner */}
+              <div style={{ paddingBlock: isDesktop ? 10 : 4 }}>
+                <Row gutter={[32, 28]} align="middle">
+                  <Col xs={24} lg={14}>
+                    <Space size={8} wrap style={{ marginBottom: 16 }}>
+                      <span className="liq-emerald-pill">
+                        <span className="liq-emerald-dot" />
+                        <span>
+                          TELEGRAPH EPOCH #{catalogQuery.data?.epoch?.current_epoch ?? "…"} ·{" "}
+                          {catalogQuery.data?.totalCanonicalIntents ?? 136} INTENTS
+                        </span>
+                      </span>
+                    </Space>
 
-                    <Col xs={24} lg={9}>
-                      <Row gutter={[12, 12]}>
-                        <Col xs={12}>
-                          <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"} style={{ height: "100%" }}>
-                            <Card size="small" className="liq-magic-inner-card">
-                              <Statistic
-                                title="Golden-Path Targets"
-                                value={goldenProtocols.length}
-                                suffix="live"
-                                valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
-                              />
-                            </Card>
-                          </MagicCard>
-                        </Col>
-                        <Col xs={12}>
-                          <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"} style={{ height: "100%" }}>
-                            <Card size="small" className="liq-magic-inner-card">
-                              <Statistic
-                                title="Jobs This Session"
-                                value={jobs.length}
-                                valueStyle={{ fontFamily: "var(--font-mono), monospace", fontSize: 22 }}
-                              />
-                            </Card>
-                          </MagicCard>
-                        </Col>
-                        <Col xs={24}>
-                          <MagicCard gradientColor={mode === "dark" ? "#262626" : "#D9D9D955"}>
-                            <Card size="small" className="liq-magic-inner-card">
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                                <div>
-                                  <div className="liq-eyebrow">TELEGRAPH CREDENTIALS</div>
-                                  <Text strong className="liq-mono" style={{ fontSize: 12.5 }}>
-                                    {health?.settlementLayer.credentialsConfigured
-                                      ? "LIVE SEPOLIA PAID READY"
-                                      : "DRY-RUN PROBE (ADD .env KEY)"}
-                                  </Text>
-                                </div>
-                                <VerificationBadge
-                                  status={health?.settlementLayer.credentialsConfigured ? "VERIFIED" : "REPORTED"}
-                                />
-                              </div>
-                            </Card>
-                          </MagicCard>
-                        </Col>
-                      </Row>
-                    </Col>
-                  </Row>
-                </Card>
-              </MagicCard>
+                    <Title
+                      level={1}
+                      style={{
+                        margin: "0 0 14px",
+                        fontSize: isDesktop ? 42 : 30,
+                        fontWeight: 600,
+                        lineHeight: 1.12,
+                        letterSpacing: "-0.035em",
+                        color: "var(--ink)",
+                      }}
+                    >
+                      Evidence-backed crypto financial intelligence.
+                    </Title>
+
+                    <Paragraph
+                      style={{
+                        fontSize: 15,
+                        lineHeight: 1.6,
+                        color: "var(--ink-2)",
+                        maxWidth: 560,
+                        marginBottom: 22,
+                      }}
+                    >
+                      Generate deterministic <Text code>decimal.js</Text> token income statements
+                      combining autonomous <strong>Telegraph Protocol</strong> intelligence
+                      (Ethereum Sepolia escrow), live read-only <strong>Ethereum Mainnet</strong>{" "}
+                      <Text code>viem</Text> supply &amp; proxy audits, and DefiLlama / CoinGecko
+                      baselines.
+                    </Paragraph>
+
+                    <Space wrap size={10} style={{ marginBottom: 24 }}>
+                      <Button
+                        variant="accent"
+                        size="lg"
+                        loading={startJobMutation.isPending}
+                        onClick={() => launchGoldenProtocol("uniswap-v3")}
+                      >
+                        <Play />
+                        <span>Run Uniswap v3 Research</span>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="lg"
+                        loading={startJobMutation.isPending}
+                        onClick={() => launchGoldenProtocol("aave-v3")}
+                      >
+                        <Play />
+                        <span>Run Aave v3 Research</span>
+                      </Button>
+                    </Space>
+
+                    <div className="liq-stat-strip">
+                      <div className="liq-stat-item">
+                        <span className="liq-stat-value">
+                          <RollingDigits value={`${goldenProtocols.length}`} /> live
+                        </span>
+                        <span className="liq-stat-label">Golden-Path Targets</span>
+                      </div>
+                      <Divider type="vertical" style={{ height: 28, borderColor: "var(--line)" }} />
+                      <div className="liq-stat-item">
+                        <span className="liq-stat-value">
+                          <RollingDigits value={`${jobs.length}`} />
+                        </span>
+                        <span className="liq-stat-label">Jobs This Session</span>
+                      </div>
+                      <Divider type="vertical" style={{ height: 28, borderColor: "var(--line)" }} />
+                      <div className="liq-stat-item">
+                        <span className="liq-stat-value" style={{ fontSize: 13 }}>
+                          {health?.settlementLayer.credentialsConfigured
+                            ? "Live Sepolia Paid"
+                            : "Dry-Run Probe"}
+                        </span>
+                        <span className="liq-stat-label">Telegraph Credentials</span>
+                      </div>
+                    </div>
+                  </Col>
+
+                  <Col
+                    xs={24}
+                    lg={10}
+                    style={{
+                      display: "flex",
+                      justifyContent: isDesktop ? "flex-end" : "flex-start",
+                    }}
+                  >
+                    <ApprovalCard
+                      eyebrow="INTERACTIVE RESEARCH PLANNER"
+                      questions={RESEARCH_PLANNER_QUESTIONS}
+                      defaultAnswers={{ 1: [0, 1, 2] }}
+                      labels={{
+                        skip: "Skip",
+                        continue: "Continue",
+                        send: "Launch",
+                        customPlaceholder: "Or enter protocol name…",
+                        sentMessage: "Research plan launched",
+                        reopenLabel: "Open research planner",
+                      }}
+                      onSubmitted={handleApprovalSubmitted}
+                    />
+                  </Col>
+                </Row>
+              </div>
 
               {/* Autonomous Protocol Research Launcher */}
               <Card
