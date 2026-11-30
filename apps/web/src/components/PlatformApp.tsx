@@ -7,7 +7,6 @@ import {
   Card,
   Col,
   Descriptions,
-  Divider,
   Drawer,
   Empty,
   Form,
@@ -75,8 +74,10 @@ import {
 import { JobStatusBadge, VerificationBadge } from "./StatusBadge";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { useLedgerTheme } from "./Providers";
+import { HeroBanner } from "./HeroBanner";
+import { SiteFooter } from "./SiteFooter";
 
-const { Header, Content, Footer } = Layout;
+const { Header, Content } = Layout;
 const { Paragraph, Text, Title } = Typography;
 
 type NavSection = "overview" | "workspace" | "discovery" | "telegraph" | "reports" | "settings";
@@ -701,54 +702,71 @@ export function PlatformApp() {
                 </div>
               )}
 
-              {/* Editorial Split Hero + Human-in-the-Loop Research Planner */}
-              <div style={{ paddingBlock: isDesktop ? 10 : 2 }}>
+              {/* Professional Institutional Hero (Before Overview) */}
+              <HeroBanner
+                isDesktop={isDesktop}
+                epochNumber={catalogQuery.data?.epoch?.current_epoch}
+                totalIntents={catalogQuery.data?.totalCanonicalIntents ?? 136}
+                goldenCount={goldenProtocols.length}
+                sessionJobsCount={jobs.length}
+                spent24hUsd={
+                  health?.spendGuardrails.rolling24hSpentUsd
+                    ? Number(health.spendGuardrails.rolling24hSpentUsd).toFixed(4)
+                    : "0.0000"
+                }
+                maxDailyUsd={health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"}
+                credentialsConfigured={Boolean(health?.settlementLayer.credentialsConfigured)}
+                isLaunching={startJobMutation.isPending}
+                onLaunchUniswap={() => launchGoldenProtocol("uniswap-v3")}
+                onExploreOverview={() =>
+                  document.getElementById("liq-overview")?.scrollIntoView({ behavior: "smooth" })
+                }
+                onOpenDiscovery={() => setSection("discovery")}
+                onOpenTelegraph={() => setSection("telegraph")}
+              />
+
+              {/* Section Transition into Overview */}
+              <div id="liq-overview" className="liq-section-divider">
+                <span className="liq-eyebrow">OVERVIEW &amp; INTERACTIVE RESEARCH PLANNER</span>
+                <span className="liq-section-divider-line" aria-hidden="true" />
+              </div>
+
+              {/* Overview Split + Human-in-the-Loop Research Planner */}
+              <div style={{ paddingBlock: isDesktop ? 6 : 2 }}>
                 <Row gutter={[28, 22]} align="middle">
                   <Col xs={24} lg={14}>
-                    <Space size={8} wrap style={{ marginBottom: 14 }}>
-                      <span className="liq-emerald-pill">
-                        <span className="liq-emerald-dot" />
-                        <span>
-                          TELEGRAPH EPOCH #{catalogQuery.data?.epoch?.current_epoch ?? "…"} ·{" "}
-                          {catalogQuery.data?.totalCanonicalIntents ?? 136} INTENTS
-                        </span>
-                      </span>
-                    </Space>
-
                     <Title
-                      level={1}
+                      level={2}
                       style={{
-                        margin: "0 0 12px",
-                        fontSize: isDesktop ? 42 : 28,
+                        margin: "0 0 10px",
+                        fontSize: isDesktop ? 28 : 23,
                         fontWeight: 600,
-                        lineHeight: 1.13,
-                        letterSpacing: "-0.035em",
+                        lineHeight: 1.2,
+                        letterSpacing: "-0.028em",
                         color: "var(--ink)",
                       }}
                     >
-                      Evidence-backed crypto financial intelligence.
+                      Configure &amp; launch an evidence-backed audit.
                     </Title>
 
                     <Paragraph
                       style={{
-                        fontSize: isDesktop ? 15 : 14,
+                        fontSize: isDesktop ? 14.5 : 14,
                         lineHeight: 1.6,
                         color: "var(--ink-2)",
                         maxWidth: 560,
-                        marginBottom: 20,
+                        marginBottom: 18,
                       }}
                     >
-                      Generate deterministic <Text code>decimal.js</Text> token income statements
-                      combining autonomous <strong>Telegraph Protocol</strong> intelligence
-                      (Ethereum Sepolia escrow), live read-only <strong>Ethereum Mainnet</strong>{" "}
-                      <Text code>viem</Text> supply &amp; proxy audits, and DefiLlama / CoinGecko
-                      baselines.
+                      Step through the interactive planner on the right or launch a golden-path
+                      target immediately. Every metric preserves its upstream snapshot, operator
+                      host, and deterministic accounting formula.
                     </Paragraph>
 
                     <div className="liq-hero-actions">
                       <Button
                         variant="accent"
-                        size="lg"
+                        size="default"
                         loading={startJobMutation.isPending}
                         onClick={() => launchGoldenProtocol("uniswap-v3")}
                       >
@@ -757,7 +775,7 @@ export function PlatformApp() {
                       </Button>
                       <Button
                         variant="outline"
-                        size="lg"
+                        size="default"
                         loading={startJobMutation.isPending}
                         onClick={() => launchGoldenProtocol("aave-v3")}
                       >
@@ -1325,13 +1343,24 @@ export function PlatformApp() {
           )}
         </Content>
 
-        <Footer style={{ textAlign: "center", paddingBlock: 18, borderTop: "1px solid var(--liq-border)" }}>
-          <Space wrap split={<Divider type="vertical" />} style={{ fontSize: 12.5, color: "var(--liq-ink-muted)" }}>
-            <Text strong>LedgerIQ</Text>
-            <span>Evidence-Backed Crypto Financial Intelligence</span>
-            <span className="liq-mono">Settlement: Sepolia (11155111) | Research: Mainnet RO (1)</span>
-          </Space>
-        </Footer>
+        <SiteFooter
+          mode={mode}
+          onToggleMode={toggleMode}
+          onNavigate={(next) => {
+            setSection(next);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          onLaunchProtocol={(slug) => launchGoldenProtocol(slug)}
+          onOpenCustomLauncher={() => {
+            setSection("overview");
+            setLauncherMode("custom");
+            setTimeout(() => {
+              document.getElementById("liq-launcher")?.scrollIntoView({ behavior: "smooth" });
+            }, 80);
+          }}
+          onOpenCommandPalette={() => setCmdOpen(true)}
+          escrowContract={health?.settlementLayer.escrowContract}
+        />
       </Layout>
 
       {/* Global ⌘K Command Palette Modal */}
