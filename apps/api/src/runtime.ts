@@ -20,6 +20,7 @@ import {
   type SpendGuardrailConfig,
 } from "./modules/payment-controller/service.js";
 import { ResearchOrchestrator, type FullResearchJobState } from "./modules/orchestrator/service.js";
+import { LedgerIqAnalystService } from "./modules/ai-analyst/service.js";
 
 function readLocalTelegraphWalletKey(): `0x${string}` | undefined {
   try {
@@ -85,6 +86,7 @@ export interface ApiRuntimeBundle {
   telegraphClient: TelegraphClient;
   guardrails: SpendGuardrailConfig;
   orchestrator: ResearchOrchestrator;
+  analyst: LedgerIqAnalystService;
 }
 
 export function createApiRuntime(
@@ -154,6 +156,11 @@ export function createApiRuntime(
     guardrails,
   );
 
+  const analyst = new LedgerIqAnalystService(registry, onchain, defillama, coingecko, {
+    apiKey: config.GEMINI_API_KEY,
+    model: config.LLM_MODEL,
+  });
+
   return {
     config,
     authMode,
@@ -163,5 +170,6 @@ export function createApiRuntime(
     telegraphClient,
     guardrails,
     orchestrator,
+    analyst,
   };
 }

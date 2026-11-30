@@ -32,6 +32,8 @@ import {
 } from "./modules/payment-controller/service.js";
 import { ResearchOrchestrator, type FullResearchJobState } from "./modules/orchestrator/service.js";
 import { renderReportToPdfBuffer } from "./modules/reporting/service.js";
+import { LedgerIqAnalystService } from "./modules/ai-analyst/service.js";
+import { z } from "zod";
 
 function readLocalTelegraphWalletKey(): `0x${string}` | undefined {
   const walletPath = join(process.env.TELEGRAPH_HOME || join(homedir(), ".telegraph"), "wallet.json");
@@ -444,9 +446,26 @@ export async function buildApiServer(opts: BuildAppOptions = {}): Promise<{
       .send(pdfBuffer);
   });
 
+  const analyst = new LedgerIqAnalystService(registry, onchain, defillama, coingecko, {
+    apiKey: config.GEMINI_API_KEY,
+    model: config.LLM_MODEL,
+  });
+
   // ---------------------------------------------------------------------------
   // 5. Telegraph Live Catalog & Real Activity/Receipts Log
   // ---------------------------------------------------------------------------
+  const AskRequestSchema = z.object({
+    question: z.string().trim().min(2).max(500),
+  });
+
+  app.post("/api/v1/ask", async (req, reply) => {
+    const parsed = AskRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "Invalid question", details: parsed.error.flatten() });
+    }
+    const result = await analyst.ask(parsed.data.question);
+    return result;
+  });
   app.get("/api/v1/telegraph/catalog", async () => {
     const [epoch, intents] = await Promise.all([
       providerManager.getEpoch().catch(() => null),

@@ -770,14 +770,19 @@ export function PlatformApp() {
                 </div>
               )}
 
-              {/* Minimal Editorial Hero with Ask-a-Question Bar (Before Overview) */}
+              {/* Minimal Editorial Hero with Live Grounded Ask-a-Question Bar */}
               <HeroBanner
                 isDesktop={isDesktop}
                 epochNumber={catalogQuery.data?.epoch?.current_epoch}
                 totalIntents={catalogQuery.data?.totalCanonicalIntents ?? 136}
+                geminiConfigured={Boolean(
+                  (health as (typeof health & { aiAnalyst?: { geminiConfigured?: boolean } }) | undefined)
+                    ?.aiAnalyst?.geminiConfigured,
+                )}
                 onExploreOverview={() =>
                   document.getElementById("liq-overview")?.scrollIntoView({ behavior: "smooth" })
                 }
+                onRunSuggestedAudit={(slug, days) => launchGoldenProtocol(slug, days)}
               />
 
               {/* Section Transition into Overview */}

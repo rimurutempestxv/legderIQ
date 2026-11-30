@@ -358,7 +358,43 @@ export interface CreateJobResponse {
   };
 }
 
+export interface AnalystMetricHighlight {
+  label: string;
+  value: string;
+  verificationStatus: "VERIFIED" | "REPORTED" | "ESTIMATED" | "UNAVAILABLE";
+  source: string;
+}
+
+export interface AnalystCitation {
+  source: string;
+  host: string;
+  status: "VERIFIED" | "REPORTED" | "ESTIMATED";
+  detail: string;
+}
+
+export interface AnalystResponse {
+  question: string;
+  mode: "gemini_4_grounded" | "deterministic_grounded";
+  model: string | null;
+  answer: string;
+  highlights: AnalystMetricHighlight[];
+  citations: AnalystCitation[];
+  toolsUsed: string[];
+  suggestedAudit?: {
+    protocolSlug?: string;
+    customAddress?: string;
+    label: string;
+    windowDays: 7 | 30 | 90;
+  };
+  answeredAt: string;
+}
+
 export const apiClient = {
+  askAnalyst: (question: string) =>
+    fetchApi<AnalystResponse>("/api/v1/ask", {
+      method: "POST",
+      body: JSON.stringify({ question }),
+    }),
   getHealth: () => fetchApi<HealthResponse>("/api/v1/health"),
   getAuthMe: () =>
     fetchApi<{ authenticated: boolean; reviewerBypass: boolean; user: { displayName: string; email: string; role: string } | null }>(

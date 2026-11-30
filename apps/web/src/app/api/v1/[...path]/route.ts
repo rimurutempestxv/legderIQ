@@ -100,7 +100,7 @@ function serializeTokenSupply(job: FullResearchJobState) {
 async function dispatch(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const rt = getRuntime();
-  const { config, authMode, registry, providerManager, telegraphClient, guardrails, orchestrator, audit } = rt;
+  const { config, authMode, registry, providerManager, telegraphClient, guardrails, orchestrator, audit, analyst } = rt;
   const route = path.join("/");
 
   try {
@@ -129,6 +129,10 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
           maxDailyBudgetUsd: guardrails.maxDailyBudgetUsd.toFixed(2),
           maxTelegraphCallsPerJob: guardrails.maxTelegraphCallsPerJob,
           rolling24hSpentUsd: orchestrator.getRolling24hSpentUsd().toFixed(6),
+        },
+        aiAnalyst: {
+          geminiConfigured: analyst.isGeminiConfigured,
+          model: analyst.activeModel,
         },
       });
     }
@@ -344,6 +348,19 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
     if (req.method === "GET" && route === "telegraph/activity") {
       const activity = orchestrator.getGlobalTelegraphActivity(100);
       return NextResponse.json({ count: activity.length, settlementNetwork: SEPOLIA_CAIP2, activity });
+    }
+
+    if (req.method === "POST" && route === "ask") {
+      const body = (await req.json().catch(() => ({}))) as { question?: unknown };
+      const question = typeof body.question === "string" ? body.question.trim() : "";
+      if (question.length < 2 || question.length > 500) {
+        return NextResponse.json(
+          { error: "Question must be between 2 and 500 characters." },
+          { status: 400 },
+        );
+      }
+      const result = await analyst.ask(question);
+      return NextResponse.json(result);
     }
 
     if (req.method === "GET" && route === "audit-logs") {
