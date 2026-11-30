@@ -861,6 +861,92 @@ body {
   color: var(--ink);
 }
 
+/* Overview Split Layout (Desktop 2-col & balanced compact Mobile) */
+.liq-overview-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 390px);
+  align-items: center;
+  gap: 28px 36px;
+  padding: 6px 4px;
+}
+
+@media (max-width: 991px) {
+  .liq-overview-split {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 4px 2px;
+  }
+}
+
+.liq-overview-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.liq-overview-heading {
+  font-size: 27px !important;
+  font-weight: 600 !important;
+  line-height: 1.18 !important;
+  letter-spacing: -0.03em !important;
+  text-wrap: balance;
+}
+
+.liq-overview-lead {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 530px;
+}
+
+.liq-overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.liq-overview-planner {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+@media (max-width: 991px) {
+  .liq-overview-planner {
+    justify-content: stretch;
+  }
+}
+
+@media (max-width: 640px) {
+  .liq-overview-copy {
+    gap: 10px;
+  }
+
+  .liq-overview-heading {
+    font-size: 20px !important;
+    line-height: 1.24 !important;
+  }
+
+  .liq-overview-lead {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .liq-overview-actions {
+    gap: 7px;
+  }
+
+  .liq-overview-actions > .liq-btn {
+    height: 29px;
+    padding: 0 11px;
+    font-size: 12px;
+    gap: 6px;
+  }
+}
+
 /* Editorial hero stat strip & dual-segment network status bar */
 .liq-hero-actions {
   display: flex;
@@ -869,47 +955,61 @@ body {
   margin-bottom: 22px;
 }
 
-@media (max-width: 520px) {
-  .liq-hero-actions > .liq-btn {
-    flex: 1 1 100%;
-  }
-}
-
 .liq-stat-strip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 18px;
-  padding-top: 16px;
+  gap: 10px 16px;
+  padding-top: 14px;
+  margin-top: 4px;
   border-top: 1px solid var(--line);
-}
-
-@media (max-width: 520px) {
-  .liq-stat-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 12px;
-  }
 }
 
 .liq-stat-item {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
 .liq-stat-value {
   font-family: var(--font-mono), monospace;
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.liq-stat-value--sm {
+  font-size: 13px;
 }
 
 .liq-stat-label {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--ink-3);
   line-height: 1.3;
+}
+
+@media (max-width: 520px) {
+  .liq-stat-strip {
+    gap: 8px 10px;
+    padding-top: 12px;
+  }
+
+  .liq-stat-value {
+    font-size: 13.5px;
+  }
+
+  .liq-stat-value--sm {
+    font-size: 12px;
+  }
+
+  .liq-stat-label {
+    font-size: 10.5px;
+  }
 }
 
 /* Crisp segmented Sepolia Escrow | Mainnet RO bar */

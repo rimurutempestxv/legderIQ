@@ -750,106 +750,95 @@ export function PlatformApp() {
               </div>
 
               {/* Overview Split + Human-in-the-Loop Research Planner */}
-              <div style={{ paddingBlock: isDesktop ? 6 : 2 }}>
-                <Row gutter={[28, 22]} align="middle">
-                  <Col xs={24} lg={14}>
-                    <Title
-                      level={2}
-                      style={{
-                        margin: "0 0 10px",
-                        fontSize: isDesktop ? 28 : 23,
-                        fontWeight: 600,
-                        lineHeight: 1.2,
-                        letterSpacing: "-0.028em",
-                        color: "var(--ink)",
-                      }}
-                    >
-                      Configure &amp; launch an evidence-backed audit.
-                    </Title>
-
-                    <Paragraph
-                      style={{
-                        fontSize: isDesktop ? 14.5 : 14,
-                        lineHeight: 1.6,
-                        color: "var(--ink-2)",
-                        maxWidth: 560,
-                        marginBottom: 18,
-                      }}
-                    >
-                      Step through the interactive planner on the right or launch a golden-path
-                      target immediately. Every metric preserves its upstream snapshot, operator
-                      host, and deterministic accounting formula.
-                    </Paragraph>
-
-                    <div className="liq-hero-actions">
-                      <Button
-                        variant="accent"
-                        size="default"
-                        loading={startJobMutation.isPending}
-                        onClick={() => launchGoldenProtocol("uniswap-v3")}
-                      >
-                        <Play />
-                        <span>Run Uniswap v3 Research</span>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="default"
-                        loading={startJobMutation.isPending}
-                        onClick={() => launchGoldenProtocol("aave-v3")}
-                      >
-                        <Play />
-                        <span>Run Aave v3 Research</span>
-                      </Button>
-                    </div>
-
-                    <div className="liq-stat-strip">
-                      <div className="liq-stat-item">
-                        <span className="liq-stat-value">
-                          <RollingDigits value={`${goldenProtocols.length}`} /> live
-                        </span>
-                        <span className="liq-stat-label">Golden-Path Targets</span>
-                      </div>
-                      <div className="liq-stat-item">
-                        <span className="liq-stat-value">
-                          <RollingDigits value={`${jobs.length}`} />
-                        </span>
-                        <span className="liq-stat-label">Jobs This Session</span>
-                      </div>
-                      <div className="liq-stat-item">
-                        <span className="liq-stat-value" style={{ fontSize: 13.5 }}>
-                          {health?.settlementLayer.credentialsConfigured
-                            ? "Live Sepolia Paid"
-                            : "Dry-Run Probe"}
-                        </span>
-                        <span className="liq-stat-label">Telegraph Credentials</span>
-                      </div>
-                    </div>
-                  </Col>
-
-                  <Col
-                    xs={24}
-                    lg={10}
-                    style={{
-                      display: "flex",
-                      justifyContent: isDesktop ? "flex-end" : "stretch",
-                    }}
+              <div className="liq-overview-split">
+                <div className="liq-overview-copy">
+                  <Title
+                    level={2}
+                    className="liq-overview-heading"
+                    style={{ margin: 0, color: "var(--ink)" }}
                   >
-                    <ApprovalCard
-                      eyebrow="INTERACTIVE RESEARCH PLANNER"
-                      questions={RESEARCH_PLANNER_QUESTIONS}
-                      defaultAnswers={{ 1: [0, 1, 2] }}
-                      labels={{
-                        skip: "Skip",
-                        continue: "Continue",
-                        send: "Launch",
-                        customPlaceholder: "Or enter protocol name…",
-                        sentMessage: "Research plan launched",
-                        reopenLabel: "Open research planner",
-                      }}
-                      onSubmitted={handleApprovalSubmitted}
-                    />
-                  </Col>
-                </Row>
+                    Configure &amp; launch an evidence-backed audit.
+                  </Title>
+
+                  <Paragraph className="liq-overview-lead" style={{ margin: 0 }}>
+                    Use the interactive research planner or launch a golden-path target directly.
+                    Every metric preserves its upstream snapshot, operator host, and deterministic
+                    accounting formula.
+                  </Paragraph>
+
+                  <div className="liq-overview-actions">
+                    <Button
+                      variant="accent"
+                      size="sm"
+                      loading={startJobMutation.isPending}
+                      onClick={() => launchGoldenProtocol("uniswap-v3")}
+                    >
+                      <img
+                        src="/logos/uniswap.png"
+                        alt=""
+                        width={15}
+                        height={15}
+                        style={{ borderRadius: "9999px", objectFit: "cover", display: "block" }}
+                      />
+                      <span>{isDesktop ? "Run Uniswap v3 Research" : "Uniswap v3"}</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      loading={startJobMutation.isPending}
+                      onClick={() => launchGoldenProtocol("aave-v3")}
+                    >
+                      <img
+                        src="/logos/aave.png"
+                        alt=""
+                        width={15}
+                        height={15}
+                        style={{ borderRadius: "9999px", objectFit: "cover", display: "block" }}
+                      />
+                      <span>{isDesktop ? "Run Aave v3 Research" : "Aave v3"}</span>
+                    </Button>
+                  </div>
+
+                  <div className="liq-stat-strip">
+                    <div className="liq-stat-item">
+                      <span className="liq-stat-value">
+                        <RollingDigits value={`${goldenProtocols.length}`} /> live
+                      </span>
+                      <span className="liq-stat-label">Golden-Path</span>
+                    </div>
+                    <div className="liq-stat-item">
+                      <span className="liq-stat-value">
+                        <RollingDigits value={`${jobs.length}`} />
+                      </span>
+                      <span className="liq-stat-label">Session Jobs</span>
+                    </div>
+                    <div className="liq-stat-item">
+                      <span className="liq-stat-value liq-stat-value--sm">
+                        {health?.settlementLayer.credentialsConfigured
+                          ? "Live Sepolia"
+                          : "Dry-Run Probe"}
+                      </span>
+                      <span className="liq-stat-label">Telegraph Mode</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="liq-overview-planner">
+                  <ApprovalCard
+                    eyebrow="INTERACTIVE RESEARCH PLANNER"
+                    questions={RESEARCH_PLANNER_QUESTIONS}
+                    defaultAnswers={{ 1: [0, 1, 2] }}
+                    labels={{
+                      skip: "Skip",
+                      continue: "Continue",
+                      send: "Launch",
+                      customPlaceholder: "Or enter protocol name…",
+                      sentMessage: "Research plan launched",
+                      reopenLabel: "Open research planner",
+                    }}
+                    onSubmitted={handleApprovalSubmitted}
+                  />
+                </div>
               </div>
 
               {/* Autonomous Protocol Research Launcher + 4-Up System Invariants */}
