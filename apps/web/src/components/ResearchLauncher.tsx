@@ -20,7 +20,7 @@ export interface ProtocolTarget {
   address: string;
   networkLabel: string;
   capUsd: string;
-  monogram: "UNI" | "AAVE";
+  logoUrl: string;
 }
 
 export interface LaunchPayload {
@@ -61,7 +61,7 @@ const GOLDEN_PATH_PROTOCOLS: ProtocolTarget[] = [
     address: "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
     networkLabel: "Mainnet (1)",
     capUsd: "$0.50 Cap",
-    monogram: "UNI",
+    logoUrl: "/logos/uniswap.png",
   },
   {
     id: "aave-v3",
@@ -73,7 +73,7 @@ const GOLDEN_PATH_PROTOCOLS: ProtocolTarget[] = [
     address: "0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9",
     networkLabel: "Mainnet (1)",
     capUsd: "$0.50 Cap",
-    monogram: "AAVE",
+    logoUrl: "/logos/aave.png",
   },
 ];
 
@@ -133,20 +133,35 @@ function windowToDays(w: LookbackWindow): 7 | 30 | 90 {
   return 30;
 }
 
-function ProtocolMonogram({ type, active }: { type: "UNI" | "AAVE"; active: boolean }) {
+function ProtocolLogo({
+  src,
+  alt,
+  active,
+  size = 38,
+}: {
+  src: string;
+  alt: string;
+  active: boolean;
+  size?: number;
+}) {
   return (
-    <div className={`liq-rl-monogram ${active ? "is-active" : ""}`}>
-      {type === "UNI" ? (
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9">
-          <path d="M5 18L12 5l7 13" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M8.5 13.5h7" strokeLinecap="round" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9">
-          <circle cx="12" cy="12" r="7" />
-          <path d="M9.5 15L12 8.5 14.5 15" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )}
+    <div
+      className={`liq-rl-monogram ${active ? "is-active" : ""}`}
+      style={{ width: size, height: size }}
+    >
+      <img
+        src={src}
+        alt={alt}
+        width={size}
+        height={size}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          borderRadius: "9999px",
+          display: "block",
+        }}
+      />
     </div>
   );
 }
@@ -420,7 +435,7 @@ export default function ResearchLauncher({
                       >
                         <div className="liq-rl-proto-top">
                           <div className="liq-rl-proto-ident">
-                            <ProtocolMonogram type={proto.monogram} active={active} />
+                            <ProtocolLogo src={proto.logoUrl} alt={`${proto.name} logo`} active={active} />
                             <div style={{ minWidth: 0 }}>
                               <div className="liq-eyebrow" style={{ fontSize: 9.5 }}>
                                 {proto.category}
@@ -580,7 +595,17 @@ export default function ResearchLauncher({
           <div className="liq-rl-exec-bar">
             <div className="liq-rl-exec-spec">
               <div className="liq-rl-exec-target">
-                <span className="liq-rl-exec-dot" />
+                {mode === "golden-path" ? (
+                  <img
+                    src={selectedProtocol.logoUrl}
+                    alt={`${selectedProtocol.name} logo`}
+                    width={20}
+                    height={20}
+                    style={{ borderRadius: "9999px", objectFit: "cover", display: "block", flexShrink: 0 }}
+                  />
+                ) : (
+                  <span className="liq-rl-exec-dot" />
+                )}
                 <strong>{activeSpec.targetName}</strong>
                 <code className="liq-rl-exec-addr liq-mono">
                   {activeSpec.address.length > 16

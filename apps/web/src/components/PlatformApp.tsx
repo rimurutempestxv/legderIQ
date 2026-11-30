@@ -50,7 +50,6 @@ import {
   Search,
   Settings2,
   ShieldCheck,
-  Sparkles,
   Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/icon-button-utils/button";
@@ -293,8 +292,36 @@ export function PlatformApp() {
           label: "Protocols",
           icon: <Compass size={17} />,
           children: [
-            { id: "run:uniswap-v3", href: "#uniswap-v3", label: "Uniswap v3", icon: <Sparkles size={14} />, badge: "UNI" },
-            { id: "run:aave-v3", href: "#aave-v3", label: "Aave v3", icon: <Sparkles size={14} />, badge: "AAVE" },
+            {
+              id: "run:uniswap-v3",
+              href: "#uniswap-v3",
+              label: "Uniswap v3",
+              icon: (
+                <img
+                  src="/logos/uniswap.png"
+                  alt="Uniswap"
+                  width={16}
+                  height={16}
+                  style={{ borderRadius: "9999px", objectFit: "cover", display: "block" }}
+                />
+              ),
+              badge: "UNI",
+            },
+            {
+              id: "run:aave-v3",
+              href: "#aave-v3",
+              label: "Aave v3",
+              icon: (
+                <img
+                  src="/logos/aave.png"
+                  alt="Aave"
+                  width={16}
+                  height={16}
+                  style={{ borderRadius: "9999px", objectFit: "cover", display: "block" }}
+                />
+              ),
+              badge: "AAVE",
+            },
             { id: "discovery", href: "#discovery", label: "Discovery", icon: <Layers size={14} /> },
           ],
         },
@@ -921,9 +948,20 @@ export function PlatformApp() {
                             <span className="liq-eyebrow">{p.category}</span>
                             {p.isGoldenPath && <VerificationBadge status="VERIFIED" />}
                           </div>
-                          <Title level={5} style={{ margin: 0 }}>
-                            {p.name} <Text type="secondary">({p.primaryToken.symbol})</Text>
-                          </Title>
+                          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                            {(p.slug === "uniswap-v3" || p.slug === "aave-v3") && (
+                              <img
+                                src={p.slug === "uniswap-v3" ? "/logos/uniswap.png" : "/logos/aave.png"}
+                                alt={`${p.name} logo`}
+                                width={28}
+                                height={28}
+                                style={{ borderRadius: "9999px", objectFit: "cover", display: "block", flexShrink: 0 }}
+                              />
+                            )}
+                            <Title level={5} style={{ margin: 0 }}>
+                              {p.name} <Text type="secondary">({p.primaryToken.symbol})</Text>
+                            </Title>
+                          </div>
                           <Paragraph type="secondary" style={{ margin: 0, fontSize: 13 }}>
                             {p.description}
                           </Paragraph>
