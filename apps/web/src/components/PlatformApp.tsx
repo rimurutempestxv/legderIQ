@@ -578,6 +578,7 @@ export function PlatformApp() {
           className="liq-sticky-header"
           style={{
             height: 62,
+            lineHeight: "normal",
             paddingInline: isDesktop ? 28 : 12,
             display: "flex",
             alignItems: "center",

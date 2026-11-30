@@ -25,10 +25,17 @@ export function VerificationBadge({ status }: { status: string }) {
     case "REPORTED":
       return (
         <Tag
-          color="processing"
           icon={<CloudOutlined />}
           className="liq-mono"
-          style={{ marginInlineEnd: 0, fontWeight: 600, fontSize: 11, borderRadius: 6 }}
+          style={{
+            marginInlineEnd: 0,
+            fontWeight: 600,
+            fontSize: 11,
+            borderRadius: 6,
+            background: "var(--hover)",
+            color: "var(--ink)",
+            borderColor: "var(--line-strong)",
+          }}
         >
           REPORTED
         </Tag>
