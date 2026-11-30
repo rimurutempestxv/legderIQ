@@ -702,27 +702,14 @@ export function PlatformApp() {
                 </div>
               )}
 
-              {/* Professional Institutional Hero (Before Overview) */}
+              {/* Minimal Editorial Hero with Ask-a-Question Bar (Before Overview) */}
               <HeroBanner
                 isDesktop={isDesktop}
                 epochNumber={catalogQuery.data?.epoch?.current_epoch}
                 totalIntents={catalogQuery.data?.totalCanonicalIntents ?? 136}
-                goldenCount={goldenProtocols.length}
-                sessionJobsCount={jobs.length}
-                spent24hUsd={
-                  health?.spendGuardrails.rolling24hSpentUsd
-                    ? Number(health.spendGuardrails.rolling24hSpentUsd).toFixed(4)
-                    : "0.0000"
-                }
-                maxDailyUsd={health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"}
-                credentialsConfigured={Boolean(health?.settlementLayer.credentialsConfigured)}
-                isLaunching={startJobMutation.isPending}
-                onLaunchUniswap={() => launchGoldenProtocol("uniswap-v3")}
                 onExploreOverview={() =>
                   document.getElementById("liq-overview")?.scrollIntoView({ behavior: "smooth" })
                 }
-                onOpenDiscovery={() => setSection("discovery")}
-                onOpenTelegraph={() => setSection("telegraph")}
               />
 
               {/* Section Transition into Overview */}
@@ -1350,16 +1337,6 @@ export function PlatformApp() {
             setSection(next);
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
-          onLaunchProtocol={(slug) => launchGoldenProtocol(slug)}
-          onOpenCustomLauncher={() => {
-            setSection("overview");
-            setLauncherMode("custom");
-            setTimeout(() => {
-              document.getElementById("liq-launcher")?.scrollIntoView({ behavior: "smooth" });
-            }, 80);
-          }}
-          onOpenCommandPalette={() => setCmdOpen(true)}
-          escrowContract={health?.settlementLayer.escrowContract}
         />
       </Layout>
 

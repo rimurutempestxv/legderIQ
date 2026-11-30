@@ -1007,23 +1007,23 @@ body {
 }
 
 /* ============================================================================
- * Professional Editorial Hero Showcase (Before Overview)
+ * Minimal Editorial Hero & Ask-a-Question Bar (Gemini Ready)
  * ============================================================================ */
 
 .liq-hero-shell {
   width: 100%;
 }
 
-.liq-hero-inner {
+.liq-hero-minimal {
   position: relative;
-  padding: 40px 38px 36px;
+  padding: 56px 32px 48px;
   background: var(--liq-hero-grad);
   overflow: hidden;
 }
 
 @media (max-width: 768px) {
-  .liq-hero-inner {
-    padding: 22px 16px 20px;
+  .liq-hero-minimal {
+    padding: 32px 16px 28px;
   }
 }
 
@@ -1033,205 +1033,162 @@ body {
   pointer-events: none;
   z-index: 0;
   background-image:
-    radial-gradient(ellipse 65% 65% at 88% 12%, rgba(21, 128, 61, 0.08), transparent 62%),
+    radial-gradient(ellipse 60% 55% at 50% 0%, rgba(21, 128, 61, 0.065), transparent 65%),
     linear-gradient(to right, var(--line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--line) 1px, transparent 1px);
   background-size: 100% 100%, 44px 44px, 44px 44px;
-  opacity: 0.6;
-  mask-image: radial-gradient(ellipse 95% 85% at 75% 20%, #000 18%, transparent 82%);
-  -webkit-mask-image: radial-gradient(ellipse 95% 85% at 75% 20%, #000 18%, transparent 82%);
+  opacity: 0.52;
+  mask-image: radial-gradient(ellipse 88% 82% at 50% 18%, #000 18%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 18%, #000 18%, transparent 82%);
 }
 
 [data-theme="dark"] .liq-hero-mesh {
   background-image:
-    radial-gradient(ellipse 65% 65% at 88% 12%, rgba(52, 211, 153, 0.1), transparent 62%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    radial-gradient(ellipse 60% 55% at 50% 0%, rgba(52, 211, 153, 0.085), transparent 65%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
 }
 
-.liq-hero-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink-2);
-  font-family: var(--font-mono), monospace;
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  line-height: 1.25;
-}
-
-.liq-hero-proofs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.liq-hero-proof-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: var(--hover);
-  border: 1px solid var(--line);
-  color: var(--ink-2);
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.liq-hero-terminal-wrap {
-  width: 100%;
-}
-
-.liq-hero-terminal {
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-}
-
-.liq-hero-terminal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 13px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--liq-surface-subtle);
-}
-
-.liq-hero-terminal-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: var(--ink);
-}
-
-.liq-hero-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-bottom: 1px solid var(--line);
-}
-
-.liq-hero-metric-box {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 14px 14px;
-  border-right: 1px solid var(--line);
-}
-
-.liq-hero-metric-box:last-child {
-  border-right: none;
-}
-
-.liq-hero-metric-num {
-  font-family: var(--font-mono), monospace;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.liq-hero-metric-lbl {
-  font-size: 11px;
-  color: var(--ink-3);
-  line-height: 1.25;
-}
-
-.liq-hero-pipeline {
-  padding: 14px 14px 12px;
-}
-
-.liq-hero-pipe-row {
+.liq-hero-minimal-body {
   position: relative;
-  z-index: 10;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.liq-ask-form {
+  width: 100%;
+  max-width: 620px;
+}
+
+.liq-ask-shell {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 9px 10px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  color: var(--ink);
+  padding: 7px 8px 7px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-card);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
-.liq-hero-pipe-step {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+.liq-ask-shell:focus-within {
+  border-color: var(--ink);
+  box-shadow:
+    0 0 0 3px var(--hover),
+    var(--shadow-card);
+}
+
+.liq-ask-icon {
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+
+.liq-ask-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+  padding: 6px 0;
+}
+
+.liq-ask-input::placeholder {
+  color: var(--ink-3);
+}
+
+.liq-ask-badge {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+  padding: 3px 8px;
+  border-radius: 9999px;
   background: var(--hover);
   border: 1px solid var(--line);
-  font-family: var(--font-mono), monospace;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--ink-2);
-  flex-shrink: 0;
-}
-
-.liq-hero-pipe-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  flex: 1;
-}
-
-.liq-hero-pipe-body strong {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1.3;
-}
-
-.liq-hero-pipe-body span {
-  font-size: 11.5px;
-  color: var(--ink-3);
-  line-height: 1.3;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.liq-hero-pipe-arrow {
-  color: var(--ink-3);
   flex-shrink: 0;
 }
 
-.liq-hero-terminal-foot {
+@media (max-width: 520px) {
+  .liq-ask-badge {
+    display: none;
+  }
+}
+
+.liq-ask-chips {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--line);
-  background: var(--liq-surface-subtle);
-  font-size: 11px;
+  margin-top: 14px;
+  max-width: 620px;
+}
+
+.liq-ask-chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
   color: var(--ink-2);
+  border-radius: 9999px;
+  padding: 5px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.liq-ask-chip:hover {
+  background: var(--hover);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.liq-ask-notice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--green-tint);
+  color: var(--green);
+  font-size: 12.5px;
+  line-height: 1.4;
+  max-width: 620px;
+  animation: fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.liq-ask-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .liq-section-divider {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding-top: 6px;
+  padding-top: 4px;
 }
 
 .liq-section-divider-line {
@@ -1241,94 +1198,87 @@ body {
 }
 
 /* ============================================================================
- * Professional Multi-Column Institutional Footer
+ * Minimal Institutional Footer
  * ============================================================================ */
 
 .liq-footer {
-  margin-top: 24px;
+  margin-top: 28px;
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
 
-.liq-footer-inner {
+.liq-footer-minimal {
   max-width: 1380px;
   margin: 0 auto;
-  padding: 40px 28px 26px;
+  padding: 20px 28px 18px;
 }
 
 @media (max-width: 768px) {
-  .liq-footer-inner {
-    padding: 28px 16px 22px;
+  .liq-footer-minimal {
+    padding: 18px 16px 16px;
   }
+}
+
+.liq-footer-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+
+.liq-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .liq-footer-brand-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
   background: var(--ink);
   color: var(--canvas);
   flex-shrink: 0;
 }
 
 .liq-footer-brand-name {
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: -0.025em;
-  color: var(--ink);
-  line-height: 1.2;
-}
-
-.liq-footer-desc {
-  margin: 0;
-  max-width: 380px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ink-2);
-}
-
-.liq-footer-desc code {
-  font-family: var(--font-mono), monospace;
-  font-size: 11.5px;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--hover);
-  border: 1px solid var(--line);
+  letter-spacing: -0.02em;
   color: var(--ink);
 }
 
-.liq-footer-heading {
-  font-family: var(--font-mono), monospace;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.liq-footer-sep {
   color: var(--ink-3);
-  margin-bottom: 12px;
 }
 
-.liq-footer-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.liq-footer-sub {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.liq-footer-nav {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
 }
 
 .liq-footer-link {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   padding: 0;
   border: none;
   background: transparent;
   color: var(--ink-2);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -1339,35 +1289,34 @@ body {
   color: var(--ink);
 }
 
-.liq-footer-meta-item {
-  display: flex;
+.liq-footer-right {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
-  font-size: 12px;
+}
+
+.liq-footer-net {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
   color: var(--ink-2);
-  padding: 4px 0;
-  border-bottom: 1px dashed var(--line);
 }
 
-.liq-footer-meta-item:last-child {
-  border-bottom: none;
-}
-
-.liq-footer-bottom {
+.liq-footer-bottom-minimal {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 20px;
-  margin-top: 32px;
-  padding-top: 18px;
+  gap: 8px 16px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 
 .liq-footer-copy {
-  font-size: 12.5px;
-  color: var(--ink-2);
+  font-size: 12px;
+  color: var(--ink-3);
 }
 
 .liq-footer-disclosure {
