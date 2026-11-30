@@ -81,6 +81,8 @@ export function PlatformApp() {
   const [windowDays, setWindowDays] = useState<7 | 30 | 90>(30);
   const [launcherMode, setLauncherMode] = useState<"golden" | "custom">("golden");
   const [customError, setCustomError] = useState<string | null>(null);
+  const [sessionJobs, setSessionJobs] = useState<ResearchJobSummary[]>([]);
+  const [sessionTelegraph, setSessionTelegraph] = useState<TelegraphActivityRow[]>([]);
   const [customForm] = Form.useForm();
 
   // Global ⌘K / Ctrl+K Command Palette shortcut
@@ -120,10 +122,27 @@ export function PlatformApp() {
     mutationFn: (payload: Record<string, unknown>) => apiClient.createJob(payload),
     onSuccess: (res) => {
       setCustomError(null);
-      setActiveJobId(res.job.id);
+      const jobId = res.job.id;
+      queryClient.setQueryData(["job", jobId], { job: res.job });
+      setSessionJobs((prev) => [res.job, ...prev.filter((j) => j.id !== jobId)]);
+
+      if (res.bundle) {
+        queryClient.setQueryData(["income", jobId], res.bundle.incomeStatement);
+        queryClient.setQueryData(["evidence", jobId], res.bundle.evidence);
+        queryClient.setQueryData(["wash", jobId], res.bundle.washActivity);
+        queryClient.setQueryData(["supply", jobId], res.bundle.tokenSupply);
+        queryClient.setQueryData(["report", jobId], res.bundle.report);
+        queryClient.setQueryData(["job-telegraph", jobId], res.bundle.telegraphActivity);
+        queryClient.setQueryData(["job-events", jobId], res.bundle.events);
+        setSessionTelegraph((prev) => {
+          const ids = new Set(res.bundle!.telegraphActivity.map((r) => r.id));
+          return [...res.bundle!.telegraphActivity, ...prev.filter((r) => !ids.has(r.id))];
+        });
+      }
+
+      setActiveJobId(jobId);
       setSection("workspace");
       setCmdOpen(false);
-      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
     onError: (err: unknown) => {
       setCustomError(err instanceof Error ? err.message : String(err));
@@ -156,7 +175,20 @@ export function PlatformApp() {
   };
 
   const health = healthQuery.data;
-  const jobs = jobsQuery.data?.jobs ?? [];
+  const serverJobs = jobsQuery.data?.jobs ?? [];
+  const mergedJobsMap = new Map<string, ResearchJobSummary>();
+  for (const j of [...sessionJobs, ...serverJobs]) {
+    if (!mergedJobsMap.has(j.id)) mergedJobsMap.set(j.id, j);
+  }
+  const jobs = [...mergedJobsMap.values()];
+
+  const serverTelegraph = telegraphActQuery.data?.activity ?? [];
+  const mergedTelegraphMap = new Map<string, TelegraphActivityRow>();
+  for (const t of [...sessionTelegraph, ...serverTelegraph]) {
+    if (!mergedTelegraphMap.has(t.id)) mergedTelegraphMap.set(t.id, t);
+  }
+  const allTelegraphActivity = [...mergedTelegraphMap.values()];
+
   const protocols = protocolsQuery.data?.protocols ?? [];
   const goldenProtocols = protocols.filter((p) => p.isGoldenPath);
 
@@ -231,20 +263,20 @@ export function PlatformApp() {
         >
           <Space direction="vertical" size={6} style={{ width: "100%" }}>
             <span className="liq-eyebrow">NETWORK BOUNDARIES</span>
-            <div className="liq-mono" style={{ fontSize: 11, display: "flex", justifyContent: "space-between" }}>
+            <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
               <Text type="secondary">Settlement</Text>
               <Text strong style={{ color: "#059669" }}>
                 Sepolia (11155111)
               </Text>
             </div>
-            <div className="liq-mono" style={{ fontSize: 11, display: "flex", justifyContent: "space-between" }}>
+            <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
               <Text type="secondary">Research</Text>
               <Text strong style={{ color: "#2563eb" }}>
                 Mainnet RO (1)
               </Text>
             </div>
             <Divider style={{ margin: "6px 0" }} />
-            <div className="liq-mono" style={{ fontSize: 11, display: "flex", justifyContent: "space-between" }}>
+            <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
               <Text type="secondary">24H Spend</Text>
               <Text strong>
                 ${health?.spendGuardrails.rolling24hSpentUsd ? Number(health.spendGuardrails.rolling24hSpentUsd).toFixed(4) : "0.0000"} / $
@@ -383,7 +415,7 @@ export function PlatformApp() {
       {/* Desktop Persistent Collapsible Sider */}
       {isDesktop && (
         <Sider
-          width={248}
+          width={268}
           collapsedWidth={76}
           collapsible
           collapsed={siderCollapsed}
@@ -398,7 +430,7 @@ export function PlatformApp() {
       {/* Mobile Slide-Out Navigation Drawer */}
       <Drawer
         placement="left"
-        width={272}
+        width={276}
         open={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
         styles={{ body: { padding: 0 } }}
@@ -413,14 +445,15 @@ export function PlatformApp() {
           className="liq-sticky-header"
           style={{
             height: 62,
-            paddingInline: isDesktop ? 28 : 14,
+            paddingInline: isDesktop ? 28 : 12,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
+            gap: 8,
+            overflow: "hidden",
           }}
         >
-          <Space size={10}>
+          <Space size={8}>
             {!isDesktop && (
               <Button
                 type="text"
@@ -429,29 +462,36 @@ export function PlatformApp() {
                 onClick={() => setMobileNavOpen(true)}
               />
             )}
-            <Button
-              icon={<SearchOutlined />}
-              onClick={() => setCmdOpen(true)}
-              style={{
-                width: isDesktop ? 310 : 165,
-                justifyContent: "space-between",
-                display: "inline-flex",
-                alignItems: "center",
-                color: "var(--liq-ink-muted)",
-              }}
-            >
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {isDesktop ? "Search protocols or commands..." : "Search..."}
-              </span>
-              {isDesktop && (
-                <Tag className="liq-mono" style={{ marginInlineEnd: 0, fontSize: 10.5 }}>
-                  ⌘K
-                </Tag>
-              )}
-            </Button>
+            {screens.sm ? (
+              <Button
+                icon={<SearchOutlined />}
+                onClick={() => setCmdOpen(true)}
+                style={{
+                  width: isDesktop ? 280 : 210,
+                  justifyContent: "space-between",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  color: "var(--liq-ink-muted)",
+                }}
+              >
+                <span>Search protocols, views...</span>
+                {isDesktop && (
+                  <Tag className="liq-mono" style={{ marginInlineEnd: 0, fontSize: 10.5 }}>
+                    ⌘K
+                  </Tag>
+                )}
+              </Button>
+            ) : (
+              <Button
+                shape="circle"
+                icon={<SearchOutlined />}
+                aria-label="Open command palette"
+                onClick={() => setCmdOpen(true)}
+              />
+            )}
           </Space>
 
-          <Space size={10}>
+          <Space size={8}>
             {isDesktop && (
               <Tooltip title="Settlement Layer: Ethereum Sepolia (eip155:11155111) | Research Layer: Ethereum Mainnet Read-Only (eip155:1)">
                 <Tag className="liq-mono" style={{ marginInlineEnd: 0, padding: "4px 10px", borderRadius: 9999 }}>
@@ -471,6 +511,7 @@ export function PlatformApp() {
 
             <Button
               type="primary"
+              size={screens.sm ? "middle" : "small"}
               icon={<PlusOutlined />}
               onClick={() => {
                 setSection("overview");
@@ -897,10 +938,10 @@ export function PlatformApp() {
               </Card>
 
               <Card
-                title={`Platform Telegraph Requests & Sepolia Receipts (${telegraphActQuery.data?.count ?? 0})`}
+                title={`Platform Telegraph Requests & Sepolia Receipts (${allTelegraphActivity.length})`}
                 styles={{ body: { padding: 0 } }}
               >
-                {(telegraphActQuery.data?.activity.length ?? 0) === 0 ? (
+                {allTelegraphActivity.length === 0 ? (
                   <div style={{ padding: 36 }}>
                     <Empty description="No Telegraph requests executed in this session yet (zero fabricated records)." />
                   </div>
@@ -908,7 +949,7 @@ export function PlatformApp() {
                   <Table<TelegraphActivityRow>
                     rowKey="id"
                     columns={globalTelegraphColumns}
-                    dataSource={telegraphActQuery.data?.activity ?? []}
+                    dataSource={allTelegraphActivity}
                     pagination={{ pageSize: 12 }}
                     scroll={{ x: "max-content" }}
                     size="middle"
@@ -947,8 +988,14 @@ export function PlatformApp() {
                           type="primary"
                           size="small"
                           icon={<DownloadOutlined />}
-                          href={apiClient.getReportPdfUrl(j.id)}
-                          target="_blank"
+                          onClick={() => {
+                            const cached = queryClient.getQueryData<{ ready: boolean; report?: Parameters<typeof apiClient.downloadReportPdf>[0] }>(["report", j.id]);
+                            if (cached?.report) {
+                              void apiClient.downloadReportPdf(cached.report);
+                            } else {
+                              window.open(apiClient.getReportPdfUrl(j.id), "_blank", "noopener,noreferrer");
+                            }
+                          }}
                         >
                           PDF
                         </Button>,

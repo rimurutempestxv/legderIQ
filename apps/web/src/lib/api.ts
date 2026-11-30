@@ -345,6 +345,19 @@ async function fetchApi<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export interface CreateJobResponse {
+  job: ResearchJobSummary;
+  bundle?: {
+    incomeStatement: IncomeStatementResponse;
+    evidence: { jobId: string; count: number; evidence: EvidenceRecordDto[]; gaps: JobGapDto[] };
+    washActivity: WashActivityResponse;
+    tokenSupply: TokenSupplyResponse;
+    report: ReportResponse;
+    telegraphActivity: TelegraphActivityRow[];
+    events: Array<{ eventId: string; type: string; timestamp: string; message?: string; [k: string]: unknown }>;
+  };
+}
+
 export const apiClient = {
   getHealth: () => fetchApi<HealthResponse>("/api/v1/health"),
   getAuthMe: () =>
@@ -359,7 +372,7 @@ export const apiClient = {
   listJobs: () => fetchApi<{ count: number; jobs: ResearchJobSummary[] }>("/api/v1/research-jobs"),
   getJob: (jobId: string) => fetchApi<{ job: ResearchJobSummary }>(`/api/v1/research-jobs/${jobId}`),
   createJob: (body: Record<string, unknown>) =>
-    fetchApi<{ job: ResearchJobSummary }>("/api/v1/research-jobs", {
+    fetchApi<CreateJobResponse>("/api/v1/research-jobs", {
       method: "POST",
       body: JSON.stringify(body),
     }),
@@ -376,6 +389,23 @@ export const apiClient = {
   getReport: (jobId: string) =>
     fetchApi<ReportResponse>(`/api/v1/research-jobs/${jobId}/report`),
   getReportPdfUrl: (jobId: string) => `${API_BASE_URL}/api/v1/research-jobs/${jobId}/report/pdf`,
+  downloadReportPdf: async (report: NonNullable<ReportResponse["report"]>) => {
+    const res = await fetch(`${API_BASE_URL}/api/v1/reports/pdf`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ report }),
+    });
+    if (!res.ok) throw new Error(`PDF export failed (${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${report.protocolOverview.slug || "protocol"}-ledgeriq-report.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  },
   getTelegraphCatalog: () =>
     fetchApi<{
       epoch: { current_epoch: number; time_until_next_epoch?: string } | null;

@@ -75,6 +75,8 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
   const jobQuery = useQuery({
     queryKey: ["job", jobId],
     queryFn: () => apiClient.getJob(jobId),
+    staleTime: Infinity,
+    retry: 1,
     refetchInterval: (q) => {
       const status = q.state.data?.job.status;
       if (!status || ["COMPLETED", "COMPLETED_WITH_GAPS", "FAILED"].includes(status)) return false;
@@ -86,7 +88,37 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
   const isTerminal = Boolean(job && ["COMPLETED", "COMPLETED_WITH_GAPS", "FAILED"].includes(job.status));
 
   useEffect(() => {
-    setSseLog([]);
+    // Hydrate buffered events if provided from serverless bundle
+    const cachedEvents = queryClient.getQueryData<Array<{ eventId: string; type: string; timestamp: string; message?: string; [k: string]: unknown }>>(["job-events", jobId]);
+    if (cachedEvents && cachedEvents.length > 0) {
+      setSseLog(
+        cachedEvents.map((data) => ({
+          id: data.eventId ?? crypto.randomUUID(),
+          type: data.type,
+          text:
+            String(
+              data.message ??
+                (data.type === "telegraph.purchase"
+                  ? `Telegraph ${data.intentId}: ${data.status} ($${data.billedUsd ?? "0"})`
+                  : data.type === "evidence.attached"
+                    ? `Attached ${data.verificationStatus} evidence for ${data.metricName} (${data.dataSource})`
+                    : data.type === "job.gap_recorded"
+                      ? `Gap in ${data.section}: ${data.reason}`
+                      : data.type),
+            ),
+          time: data.timestamp ?? new Date().toISOString(),
+        })),
+      );
+      if (isTerminal) {
+        setSseConnected(false);
+        return;
+      }
+    } else {
+      setSseLog([]);
+    }
+
+    if (isTerminal) return;
+
     const es = new EventSource(apiClient.getJobEventsUrl(jobId));
     es.onopen = () => setSseConnected(true);
     es.onerror = () => setSseConnected(false);
@@ -151,17 +183,21 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
       es.close();
       setSseConnected(false);
     };
-  }, [jobId, queryClient]);
+  }, [jobId, isTerminal, queryClient]);
 
   const incomeQuery = useQuery({
     queryKey: ["income", jobId],
     queryFn: () => apiClient.getIncomeStatement(jobId),
     enabled: isTerminal || Boolean(job && job.progressPercent >= 88),
+    staleTime: Infinity,
+    retry: 1,
   });
 
   const evidenceQuery = useQuery({
     queryKey: ["evidence", jobId],
     queryFn: () => apiClient.getJobEvidence(jobId),
+    staleTime: Infinity,
+    retry: 1,
     refetchInterval: isTerminal ? false : 3000,
   });
 
@@ -169,25 +205,34 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
     queryKey: ["wash", jobId],
     queryFn: () => apiClient.getWashActivity(jobId),
     enabled: isTerminal,
+    staleTime: Infinity,
+    retry: 1,
   });
 
   const supplyQuery = useQuery({
     queryKey: ["supply", jobId],
     queryFn: () => apiClient.getTokenSupply(jobId),
     enabled: isTerminal,
+    staleTime: Infinity,
+    retry: 1,
   });
 
   const reportQuery = useQuery({
     queryKey: ["report", jobId],
     queryFn: () => apiClient.getReport(jobId),
     enabled: isTerminal,
+    staleTime: Infinity,
+    retry: 1,
   });
 
   const telegraphActQuery = useQuery({
     queryKey: ["telegraph-activity"],
     queryFn: () => apiClient.getTelegraphActivity(),
+    staleTime: 60_000,
     refetchInterval: isTerminal ? false : 3000,
   });
+
+  const cachedJobTelegraph = queryClient.getQueryData<TelegraphActivityRow[]>(["job-telegraph", jobId]);
 
   if (jobQuery.isLoading || !job) {
     return (
@@ -202,7 +247,8 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
     );
   }
 
-  const jobTelegraphRows = (telegraphActQuery.data?.activity ?? []).filter((r) => r.jobId === job.id);
+  const serverJobTelegraph = (telegraphActQuery.data?.activity ?? []).filter((r) => r.jobId === job.id);
+  const jobTelegraphRows = cachedJobTelegraph && cachedJobTelegraph.length > 0 ? cachedJobTelegraph : serverJobTelegraph;
   const currentStep = Math.max(
     0,
     PIPELINE_STAGES.findIndex(
@@ -392,7 +438,9 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
           <span>Wash Activity</span>
         </Space>
       ),
-      children: !washQuery.data?.ready || !washQuery.data.washActivity ? (
+      children: washQuery.isError ? (
+        <Alert type="warning" showIcon message="Wash activity details could not be reloaded from this serverless instance. Re-run the analysis to refresh." />
+      ) : !washQuery.data?.ready || !washQuery.data.washActivity ? (
         <Card>
           <Spin /> <Text type="secondary">Evaluating activity-integrity signals...</Text>
         </Card>
@@ -600,7 +648,9 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
           <span>Report &amp; PDF</span>
         </Space>
       ),
-      children: !reportQuery.data?.ready || !reportQuery.data.report ? (
+      children: reportQuery.isError ? (
+        <Alert type="warning" showIcon message="Report could not be reloaded from this serverless instance. Re-run the analysis to refresh." />
+      ) : !reportQuery.data?.ready || !reportQuery.data.report ? (
         <Card>
           <Spin /> <Text type="secondary">Compiling institutional research report...</Text>
         </Card>
@@ -611,8 +661,7 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
             <Button
               type="primary"
               icon={<DownloadOutlined />}
-              href={apiClient.getReportPdfUrl(job.id)}
-              target="_blank"
+              onClick={() => reportQuery.data?.report && void apiClient.downloadReportPdf(reportQuery.data.report)}
             >
               Export PDF
             </Button>

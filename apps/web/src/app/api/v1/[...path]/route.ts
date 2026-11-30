@@ -12,6 +12,7 @@ import {
   serializeJobSummary,
   type ApiRuntimeBundle,
 } from "@crypto-intel/api";
+import type { FullResearchJobState } from "../../../../../../api/src/modules/orchestrator/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,71 @@ function getRuntime(): ApiRuntimeBundle {
     });
   }
   return globalForRuntime.__ledgeriqRuntime;
+}
+
+function serializeIncomeStatement(job: FullResearchJobState) {
+  if (!job.incomeStatement) return { status: job.status, ready: false };
+  return {
+    ready: true,
+    jobId: job.id,
+    status: job.status,
+    protocolName: job.incomeStatement.protocolName,
+    tokenSymbol: job.incomeStatement.tokenSymbol,
+    selectedWindowDays: job.incomeStatement.selectedWindowDays,
+    computedAt: job.incomeStatement.computedAt,
+    metrics: job.incomeStatement.metrics.map((m) => ({
+      ...m,
+      value: m.value ? m.value.toFixed(6) : null,
+      evidenceIds: job.evidence.filter((e) => e.metricKey === m.metricKey).map((e) => e.id),
+    })),
+    series: job.incomeStatement.series,
+    accountingDisclosures: job.incomeStatement.accountingDisclosures,
+  };
+}
+
+function serializeWashActivity(job: FullResearchJobState) {
+  if (!job.washActivity) return { status: job.status, ready: false };
+  return {
+    ready: true,
+    jobId: job.id,
+    washActivity: {
+      ...job.washActivity,
+      washVolumePct: job.washActivity.washVolumePct?.toFixed(4) ?? null,
+      supportingCrossChecks: {
+        ...job.washActivity.supportingCrossChecks,
+        volumeToMarketCap24hPct: job.washActivity.supportingCrossChecks.volumeToMarketCap24hPct?.toFixed(4) ?? null,
+        feeToVolume24hBps: job.washActivity.supportingCrossChecks.feeToVolume24hBps?.toFixed(4) ?? null,
+      },
+    },
+  };
+}
+
+function serializeTokenSupply(job: FullResearchJobState) {
+  if (!job.supplyReconciliation) return { status: job.status, ready: false };
+  return {
+    ready: true,
+    jobId: job.id,
+    pinnedMainnetBlock: job.pinnedMainnetBlock,
+    onchainToken: job.onchainToken
+      ? {
+          ...job.onchainToken,
+          blockNumber: job.onchainToken.blockNumber.toString(),
+          normalizedTotalSupply: job.onchainToken.normalizedTotalSupply.toFixed(6),
+        }
+      : null,
+    reconciliation: {
+      ...job.supplyReconciliation,
+      authoritativeTotalSupply: job.supplyReconciliation.authoritativeTotalSupply?.toFixed(6) ?? null,
+      circulatingSupply: job.supplyReconciliation.circulatingSupply?.toFixed(6) ?? null,
+      circulatingSupplyRatioPct: job.supplyReconciliation.circulatingSupplyRatioPct?.toFixed(4) ?? null,
+      discrepancies: job.supplyReconciliation.discrepancies.map((d) => ({
+        ...d,
+        authoritativeValue: d.authoritativeValue.toFixed(6),
+        comparedValue: d.comparedValue.toFixed(6),
+        deviationPct: d.deviationPct.toFixed(4),
+      })),
+    },
+  };
 }
 
 async function dispatch(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
@@ -122,7 +188,25 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
       return NextResponse.json({ protocol, recentJobs });
     }
 
-    // 3. Research Jobs
+    // 3. Stateless PDF Renderer (works across any Vercel serverless instance!)
+    if (req.method === "POST" && route === "reports/pdf") {
+      const body = await req.json().catch(() => null);
+      if (!body || !body.report) {
+        return NextResponse.json({ error: "Missing report payload" }, { status: 400 });
+      }
+      const pdfBuf = renderReportToPdfBuffer(body.report);
+      const slug = String(body.report.protocolOverview?.slug || "protocol").replace(/[^a-z0-9-]/gi, "");
+      const filename = `${slug}-ledgeriq-report.pdf`;
+      return new NextResponse(new Uint8Array(pdfBuf), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+        },
+      });
+    }
+
+    // 4. Research Jobs — returns full self-contained bundle in serverless mode to eliminate multi-instance 404s
     if (req.method === "POST" && route === "research-jobs") {
       const body = await req.json().catch(() => ({}));
       const parsed = CreateResearchJobRequestSchema.safeParse(body);
@@ -130,12 +214,27 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
         return NextResponse.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
       }
       try {
-        // Complete synchronously on Vercel Serverless so the lambda never freezes mid-job
         const isServerless = process.env.VERCEL === "1" || process.env.SERVERLESS_SYNC_JOBS === "true";
-        const job = isServerless
-          ? await orchestrator.runJobToCompletion(parsed.data)
-          : orchestrator.enqueueJob(parsed.data);
-        return NextResponse.json({ job: serializeJobSummary(job) }, { status: isServerless ? 201 : 202 });
+        if (isServerless) {
+          const job = await orchestrator.runJobToCompletion(parsed.data);
+          return NextResponse.json(
+            {
+              job: serializeJobSummary(job),
+              bundle: {
+                incomeStatement: serializeIncomeStatement(job),
+                evidence: { jobId: job.id, count: job.evidence.length, evidence: job.evidence, gaps: job.gaps },
+                washActivity: serializeWashActivity(job),
+                tokenSupply: serializeTokenSupply(job),
+                report: job.report ? { ready: true, report: job.report } : { ready: false, status: job.status },
+                telegraphActivity: job.telegraphActivity,
+                events: job.events,
+              },
+            },
+            { status: 201 },
+          );
+        }
+        const job = orchestrator.enqueueJob(parsed.data);
+        return NextResponse.json({ job: serializeJobSummary(job) }, { status: 202 });
       } catch (err) {
         const status = err instanceof AddressValidationError ? 400 : 404;
         return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status });
@@ -153,7 +252,7 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
       return NextResponse.json({ job: serializeJobSummary(job) });
     }
 
-    // 4. SSE Stream
+    // 5. SSE Stream
     if (req.method === "GET" && path.length === 3 && path[0] === "research-jobs" && path[2] === "events") {
       const job = orchestrator.getJob(path[1]!);
       if (!job) return NextResponse.json({ error: "Research job not found" }, { status: 404 });
@@ -187,89 +286,31 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
       });
     }
 
-    // 5. Job Sub-Views: Income Statement, Evidence, Wash, Supply, Report, PDF
+    // 6. Job Sub-Views
     if (req.method === "GET" && path.length >= 3 && path[0] === "research-jobs") {
       const job = orchestrator.getJob(path[1]!);
       if (!job) return NextResponse.json({ error: "Research job not found" }, { status: 404 });
 
       if (path.length === 3 && path[2] === "income-statement") {
-        if (!job.incomeStatement) return NextResponse.json({ status: job.status, ready: false }, { status: 202 });
-        return NextResponse.json({
-          ready: true,
-          jobId: job.id,
-          status: job.status,
-          protocolName: job.incomeStatement.protocolName,
-          tokenSymbol: job.incomeStatement.tokenSymbol,
-          selectedWindowDays: job.incomeStatement.selectedWindowDays,
-          computedAt: job.incomeStatement.computedAt,
-          metrics: job.incomeStatement.metrics.map((m) => ({
-            ...m,
-            value: m.value ? m.value.toFixed(6) : null,
-            evidenceIds: job.evidence.filter((e) => e.metricKey === m.metricKey).map((e) => e.id),
-          })),
-          series: job.incomeStatement.series,
-          accountingDisclosures: job.incomeStatement.accountingDisclosures,
-        });
+        return NextResponse.json(serializeIncomeStatement(job), { status: job.incomeStatement ? 200 : 202 });
       }
-
       if (path.length === 3 && path[2] === "evidence") {
         return NextResponse.json({ jobId: job.id, count: job.evidence.length, evidence: job.evidence, gaps: job.gaps });
       }
-
       if (path.length === 3 && path[2] === "wash-activity") {
-        if (!job.washActivity) return NextResponse.json({ status: job.status, ready: false }, { status: 202 });
-        return NextResponse.json({
-          ready: true,
-          jobId: job.id,
-          washActivity: {
-            ...job.washActivity,
-            washVolumePct: job.washActivity.washVolumePct?.toFixed(4) ?? null,
-            supportingCrossChecks: {
-              ...job.washActivity.supportingCrossChecks,
-              volumeToMarketCap24hPct: job.washActivity.supportingCrossChecks.volumeToMarketCap24hPct?.toFixed(4) ?? null,
-              feeToVolume24hBps: job.washActivity.supportingCrossChecks.feeToVolume24hBps?.toFixed(4) ?? null,
-            },
-          },
-        });
+        return NextResponse.json(serializeWashActivity(job), { status: job.washActivity ? 200 : 202 });
       }
-
       if (path.length === 3 && path[2] === "token-supply") {
-        if (!job.supplyReconciliation) return NextResponse.json({ status: job.status, ready: false }, { status: 202 });
-        return NextResponse.json({
-          ready: true,
-          jobId: job.id,
-          pinnedMainnetBlock: job.pinnedMainnetBlock,
-          onchainToken: job.onchainToken
-            ? {
-                ...job.onchainToken,
-                blockNumber: job.onchainToken.blockNumber.toString(),
-                normalizedTotalSupply: job.onchainToken.normalizedTotalSupply.toFixed(6),
-              }
-            : null,
-          reconciliation: {
-            ...job.supplyReconciliation,
-            authoritativeTotalSupply: job.supplyReconciliation.authoritativeTotalSupply?.toFixed(6) ?? null,
-            circulatingSupply: job.supplyReconciliation.circulatingSupply?.toFixed(6) ?? null,
-            circulatingSupplyRatioPct: job.supplyReconciliation.circulatingSupplyRatioPct?.toFixed(4) ?? null,
-            discrepancies: job.supplyReconciliation.discrepancies.map((d) => ({
-              ...d,
-              authoritativeValue: d.authoritativeValue.toFixed(6),
-              comparedValue: d.comparedValue.toFixed(6),
-              deviationPct: d.deviationPct.toFixed(4),
-            })),
-          },
-        });
+        return NextResponse.json(serializeTokenSupply(job), { status: job.supplyReconciliation ? 200 : 202 });
       }
-
       if (path.length === 3 && path[2] === "report") {
         if (!job.report) return NextResponse.json({ status: job.status, ready: false }, { status: 202 });
         return NextResponse.json({ ready: true, report: job.report });
       }
-
       if (path.length === 4 && path[2] === "report" && path[3] === "pdf") {
         if (!job.report) return NextResponse.json({ error: "Report not ready" }, { status: 404 });
         const pdfBuf = renderReportToPdfBuffer(job.report);
-        const filename = `${job.protocol.slug}-financial-intelligence-${job.id.slice(0, 8)}.pdf`;
+        const filename = `${job.protocol.slug}-ledgeriq-report-${job.id.slice(0, 8)}.pdf`;
         return new NextResponse(new Uint8Array(pdfBuf), {
           status: 200,
           headers: {
@@ -286,7 +327,7 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
       return NextResponse.json({ evidence: ev });
     }
 
-    // 6. Telegraph Catalog, Activity & Audit Logs
+    // 7. Telegraph Catalog, Activity & Audit Logs
     if (req.method === "GET" && route === "telegraph/catalog") {
       const [epoch, intents] = await Promise.all([
         providerManager.getEpoch().catch(() => null),
