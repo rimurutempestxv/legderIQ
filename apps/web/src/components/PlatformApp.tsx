@@ -444,7 +444,11 @@ export function PlatformApp() {
   );
 
   return (
-    <Layout className="liq-glass-rail-backdrop" style={{ minHeight: "100vh" }}>
+    <Layout
+      hasSider={isDesktop}
+      className="liq-glass-rail-backdrop"
+      style={{ minHeight: "100vh", flexDirection: isDesktop ? "row" : "column" }}
+    >
       {/* Desktop Floating Liquid Glass Expandable Sidebar (21st.dev Optical Glass Rail) */}
       {isDesktop && (
         <div
