@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Moon, ShieldCheck, Sun } from "lucide-react";
+import { ArrowUpRight, Moon, Sun } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 
 export type FooterNavSection =
@@ -25,9 +25,17 @@ export function SiteFooter({ mode, onToggleMode, onNavigate }: SiteFooterProps) 
           {/* Brand */}
           <div className="liq-footer-brand">
             <span className="liq-footer-brand-icon">
-              <ShieldCheck size={14} />
+              <img
+                src="/logos/ledgeriq-mark.png"
+                alt="LedgerIQ"
+                width={26}
+                height={26}
+                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+              />
             </span>
-            <span className="liq-footer-brand-name">LedgerIQ</span>
+            <span className="liq-footer-brand-name">
+              Ledger<span style={{ color: "var(--green)" }}>IQ</span>
+            </span>
             <span className="liq-footer-sep" aria-hidden="true">·</span>
             <span className="liq-footer-sub">On-Chain Financial Intelligence</span>
           </div>

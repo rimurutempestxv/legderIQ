@@ -212,20 +212,22 @@ export default function LiquidGlassExpandableSidebar({
         >
           <div
             style={{
-              width: 34,
-              height: 34,
-              borderRadius: 11,
-              background: dark
-                ? "#f5f5f3"
-                : "#141413",
-              color: dark ? "#141413" : "#ffffff",
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              background: "#112540",
+              color: "#ffffff",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
+              overflow: "hidden",
+              border: dark
+                ? "1px solid rgba(29, 185, 118, 0.32)"
+                : "1px solid rgba(17, 37, 64, 0.16)",
               boxShadow: dark
-                ? "0 4px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.65)"
-                : "0 4px 12px rgba(20,20,19,0.16), inset 0 1px 0 rgba(255,255,255,0.22)",
+                ? "0 4px 14px rgba(0,0,0,0.38)"
+                : "0 3px 10px rgba(17, 37, 64, 0.18)",
             }}
           >
             {brandIcon}
@@ -235,14 +237,20 @@ export default function LiquidGlassExpandableSidebar({
               <div
                 style={{
                   fontWeight: 700,
-                  fontSize: 15.5,
+                  fontSize: 16,
                   letterSpacing: "-0.025em",
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                 }}
               >
-                {brand}
+                {brand === "LedgerIQ" ? (
+                  <>
+                    Ledger<span style={{ color: dark ? "#22c58b" : "#15803d" }}>IQ</span>
+                  </>
+                ) : (
+                  brand
+                )}
               </div>
               <div
                 className="liq-mono"

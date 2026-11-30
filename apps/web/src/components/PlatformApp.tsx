@@ -49,7 +49,6 @@ import {
   Receipt,
   Search,
   Settings2,
-  ShieldCheck,
   Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/icon-button-utils/button";
@@ -548,7 +547,15 @@ export function PlatformApp() {
             groups={glassGroups}
             brand="LedgerIQ"
             brandSubtitle="CRYPTO FINANCIAL INTEL"
-            brandIcon={<ShieldCheck size={18} />}
+            brandIcon={
+              <img
+                src="/logos/ledgeriq-mark.png"
+                alt="LedgerIQ"
+                width={36}
+                height={36}
+                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+              />
+            }
             account={{
               id: "reviewer-profile",
               name: authQuery.data?.user?.displayName ?? "Institutional Reviewer",
@@ -586,7 +593,15 @@ export function PlatformApp() {
           groups={glassGroups}
           brand="LedgerIQ"
           brandSubtitle="CRYPTO FINANCIAL INTEL"
-          brandIcon={<ShieldCheck size={18} />}
+          brandIcon={
+            <img
+              src="/logos/ledgeriq-mark.png"
+              alt="LedgerIQ"
+              width={36}
+              height={36}
+              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+            />
+          }
           account={{
             id: "reviewer-profile",
             name: authQuery.data?.user?.displayName ?? "Institutional Reviewer",
@@ -622,14 +637,36 @@ export function PlatformApp() {
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 auto", minWidth: 0 }}>
             {!isDesktop && (
-              <IconButton
-                variant="ghost"
-                size="icon"
-                aria-label="Open navigation menu"
-                onClick={() => setMobileNavOpen(true)}
-              >
-                <Menu />
-              </IconButton>
+              <>
+                <IconButton
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Open navigation menu"
+                  onClick={() => setMobileNavOpen(true)}
+                >
+                  <Menu />
+                </IconButton>
+                <button
+                  type="button"
+                  className="liq-mobile-brand"
+                  aria-label="LedgerIQ Home"
+                  onClick={() => {
+                    setSection("overview");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                >
+                  <img
+                    src="/logos/ledgeriq-mark.png"
+                    alt="LedgerIQ"
+                    width={26}
+                    height={26}
+                    className="liq-mobile-brand-mark"
+                  />
+                  <span className="liq-mobile-brand-text">
+                    Ledger<span>IQ</span>
+                  </span>
+                </button>
+              </>
             )}
             {screens.sm ? (
               <Button

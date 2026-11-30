@@ -28,6 +28,17 @@ export const metadata: Metadata = {
   title: "LedgerIQ — Evidence-Backed Crypto Financial Intelligence",
   description:
     "Institutional cryptocurrency financial intelligence platform powered by autonomous Telegraph Protocol verification, read-only Mainnet viem reads, and deterministic decimal.js accounting.",
+  openGraph: {
+    title: "LedgerIQ — Evidence-Backed Crypto Financial Intelligence",
+    description:
+      "Auditable token income statements, read-only Ethereum Mainnet supply & proxy audits, and cryptographic Telegraph Protocol verification.",
+    images: [{ url: "/logos/ledgeriq-lockup.png", width: 1200, height: 504, alt: "LedgerIQ" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "LedgerIQ — Evidence-Backed Crypto Financial Intelligence",
+    images: ["/logos/ledgeriq-lockup.png"],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
