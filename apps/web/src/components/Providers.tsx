@@ -36,7 +36,7 @@ export function Providers({ children }: { children: ReactNode }) {
       }),
   );
 
-  const [mode, setModeState] = useState<ThemeMode>("light");
+  const [mode, setModeState] = useState<ThemeMode>("dark");
 
   useEffect(() => {
     try {
@@ -44,9 +44,11 @@ export function Providers({ children }: { children: ReactNode }) {
       if (saved === "light" || saved === "dark") {
         setModeState(saved);
         document.body.setAttribute("data-theme", saved);
+      } else {
+        document.body.setAttribute("data-theme", "dark");
       }
     } catch {
-      // ignore storage restrictions
+      document.body.setAttribute("data-theme", "dark");
     }
   }, []);
 
@@ -77,20 +79,21 @@ export function Providers({ children }: { children: ReactNode }) {
         borderRadiusLG: 14,
         fontFamily: 'var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         fontFamilyCode: "var(--font-mono), ui-monospace, SFMono-Regular, monospace",
-        colorBgLayout: isDark ? "#09090b" : "#f6f6f4",
-        colorBgContainer: isDark ? "#111114" : "#ffffff",
-        colorBgElevated: isDark ? "#18181d" : "#ffffff",
-        colorBorder: isDark ? "#24242b" : "#e6e6e3",
-        colorBorderSecondary: isDark ? "#1f1f26" : "#efefe9",
-        colorText: isDark ? "#fafafa" : "#111111",
-        colorTextSecondary: isDark ? "#a1a1aa" : "#52525b",
+        colorBgLayout: "transparent",
+        colorBgContainer: isDark ? "rgba(14, 17, 25, 0.76)" : "rgba(255, 255, 255, 0.86)",
+        colorBgElevated: isDark ? "#131722" : "#ffffff",
+        colorBorder: isDark ? "rgba(255, 255, 255, 0.09)" : "#e4e4e7",
+        colorBorderSecondary: isDark ? "rgba(255, 255, 255, 0.06)" : "#efefe9",
+        colorText: isDark ? "#f8fafc" : "#111111",
+        colorTextSecondary: isDark ? "#94a3b8" : "#52525b",
         controlHeight: 38,
       },
       components: {
         Layout: {
-          siderBg: isDark ? "#0e0e11" : "#ffffff",
-          headerBg: isDark ? "rgba(17,17,20,0.84)" : "rgba(255,255,255,0.84)",
-          bodyBg: isDark ? "#09090b" : "#f6f6f4",
+          siderBg: "transparent",
+          headerBg: isDark ? "rgba(9, 11, 18, 0.62)" : "rgba(255, 255, 255, 0.78)",
+          bodyBg: "transparent",
+          footerBg: "transparent",
         },
         Menu: {
           itemBg: "transparent",

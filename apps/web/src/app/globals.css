@@ -20,19 +20,19 @@
 }
 
 [data-theme="dark"] {
-  --liq-bg: #09090b;
-  --liq-surface: #111114;
-  --liq-surface-subtle: #18181d;
-  --liq-border: #24242b;
-  --liq-ink: #fafafa;
-  --liq-ink-secondary: #a1a1aa;
-  --liq-ink-muted: #71717a;
-  --liq-code-bg: #09090b;
-  --liq-code-fg: #e4e4e7;
-  --liq-hero-grad: linear-gradient(135deg, #111114 0%, #121724 55%, #0f172a 100%);
-  --liq-glass-header: rgba(17, 17, 20, 0.84);
-  --liq-chart-grid: #27272a;
-  --liq-chart-axis: #a1a1aa;
+  --liq-bg: #06070a;
+  --liq-surface: rgba(14, 17, 25, 0.76);
+  --liq-surface-subtle: rgba(20, 24, 36, 0.72);
+  --liq-border: rgba(255, 255, 255, 0.09);
+  --liq-ink: #f8fafc;
+  --liq-ink-secondary: #94a3b8;
+  --liq-ink-muted: #64748b;
+  --liq-code-bg: rgba(6, 8, 13, 0.92);
+  --liq-code-fg: #e2e8f0;
+  --liq-hero-grad: linear-gradient(135deg, rgba(16, 20, 32, 0.82) 0%, rgba(19, 28, 48, 0.74) 55%, rgba(12, 22, 36, 0.80) 100%);
+  --liq-glass-header: rgba(8, 10, 16, 0.62);
+  --liq-chart-grid: rgba(255, 255, 255, 0.08);
+  --liq-chart-axis: #94a3b8;
 }
 
 *,
@@ -126,6 +126,8 @@ body {
 /* Clean Ant Design overrides for non-generic institutional feel */
 .ant-card {
   border-radius: 14px !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .ant-table-wrapper .ant-table-thead > tr > th {

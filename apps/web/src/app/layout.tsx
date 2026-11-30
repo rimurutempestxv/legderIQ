@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${jakarta.variable} ${manrope.variable} ${jetbrainsMono.variable}`}>
-      <body data-theme="light">
+      <body data-theme="dark">
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -64,6 +64,7 @@ import LiquidGlassExpandableSidebar, {
   type GlassNavGroup,
   type GlassNavItem,
 } from "@/components/ui/liquid-glass-expandable-sidebar";
+import { DarkGradientBg } from "@/components/ui/elegant-dark-pattern";
 import {
   apiClient,
   type ProtocolItem,
@@ -444,11 +445,11 @@ export function PlatformApp() {
   );
 
   return (
-    <Layout
-      hasSider={isDesktop}
-      className="liq-glass-rail-backdrop"
-      style={{ minHeight: "100vh", flexDirection: isDesktop ? "row" : "column" }}
-    >
+    <DarkGradientBg variant={mode}>
+      <Layout
+        hasSider={isDesktop}
+        style={{ minHeight: "100vh", flexDirection: isDesktop ? "row" : "column", background: "transparent" }}
+      >
       {/* Desktop Floating Liquid Glass Expandable Sidebar (21st.dev Optical Glass Rail) */}
       {isDesktop && (
         <div
@@ -1239,5 +1240,6 @@ export function PlatformApp() {
         />
       </Modal>
     </Layout>
+    </DarkGradientBg>
   );
 }
