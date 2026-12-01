@@ -858,30 +858,31 @@ export class ResearchOrchestrator {
         }
       }
 
-      for (const call of plannedCalls) {
-        this.upsertTask(job, call.taskKey, {
-          taskType: "TELEGRAPH_INTENT_ASK",
-          label: `Telegraph: ${call.intentId}`,
-          targetIntent: call.intentId,
-          status: "RUNNING",
-          message: effectiveDryRun
-            ? `Probing live Sepolia 402 escrow challenge (${hasCreds ? "dryRun enabled" : "no Telegraph credentials configured in .env"})...`
-            : `Purchasing ${call.intentId} via Ethereum Sepolia escrow...`,
-        });
-
-        try {
-          const outcome = await this.paymentController.purchaseIntelligence({
-            jobId: job.id,
-            settlementNetworkId: settlementNetworkIdForLedger,
-            intentId: call.intentId,
-            params: call.params,
-            query: call.query,
-            timeWindow,
-            dryRun: effectiveDryRun,
+      await Promise.all(
+        plannedCalls.map(async (call) => {
+          this.upsertTask(job, call.taskKey, {
+            taskType: "TELEGRAPH_INTENT_ASK",
+            label: `Telegraph: ${call.intentId}`,
+            targetIntent: call.intentId,
+            status: "RUNNING",
+            message: effectiveDryRun
+              ? `Probing live Sepolia 402 escrow challenge (${hasCreds ? "dryRun enabled" : "no Telegraph credentials configured in .env"})...`
+              : `Purchasing ${call.intentId} via Ethereum Sepolia escrow...`,
           });
 
-          const ex = outcome.execution;
-          if (!ex) continue;
+          try {
+            const outcome = await this.paymentController.purchaseIntelligence({
+              jobId: job.id,
+              settlementNetworkId: settlementNetworkIdForLedger,
+              intentId: call.intentId,
+              params: call.params,
+              query: call.query,
+              timeWindow,
+              dryRun: effectiveDryRun,
+            });
+
+            const ex = outcome.execution;
+            if (!ex) return;
 
           const resolvedOp = ex.minerSlug
             ? await this.providerManager.resolveMinerOperator(ex.minerSlug).catch(() => null)
@@ -984,7 +985,8 @@ export class ResearchOrchestrator {
           });
           this.recordGap(job, call.section, call.intentId, reason);
         }
-      }
+        }),
+      );
 
       // -----------------------------------------------------------------------
       // STAGE 3: NORMALIZING & EVIDENCE CORROBORATION

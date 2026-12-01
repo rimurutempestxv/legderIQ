@@ -146,6 +146,11 @@ export function createApiRuntime(
     apiKey: config.COINGECKO_API_KEY,
   });
   const providerManager = new ProviderManager(config.TELEGRAPH_NODE_URL);
+  const isServerless = process.env.VERCEL === "1" || process.env.SERVERLESS_SYNC_JOBS === "true";
+  const effectiveTelegraphTimeoutMs = isServerless
+    ? Math.min(config.TELEGRAPH_REQUEST_TIMEOUT_MS, 25_000)
+    : config.TELEGRAPH_REQUEST_TIMEOUT_MS;
+
   const telegraphClient = new TelegraphClient({
     nodeUrl: config.TELEGRAPH_NODE_URL,
     apiUrl: config.TELEGRAPH_API_URL,
@@ -155,14 +160,14 @@ export function createApiRuntime(
     privateKey,
     apiKey: config.TELEGRAPH_API_KEY,
     maxBudgetUusdc: config.TELEGRAPH_MAX_BUDGET_UUSDC,
-    requestTimeoutMs: config.TELEGRAPH_REQUEST_TIMEOUT_MS,
+    requestTimeoutMs: effectiveTelegraphTimeoutMs,
   });
 
   const guardrails: SpendGuardrailConfig = {
     maxJobBudgetUsd: new Decimal(config.MAX_JOB_BUDGET_USD),
     maxDailyBudgetUsd: new Decimal(config.MAX_DAILY_BUDGET_USD),
     maxTelegraphCallsPerJob: config.MAX_TELEGRAPH_CALLS_PER_JOB,
-    defaultReserveUusdc: BigInt(config.TELEGRAPH_MAX_BUDGET_UUSDC),
+    defaultReserveUusdc: authMode === "anjoman_key" ? 10_000n : BigInt(config.TELEGRAPH_MAX_BUDGET_UUSDC),
     dryRunDefault: config.TELEGRAPH_DRY_RUN,
   };
 
