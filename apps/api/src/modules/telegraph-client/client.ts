@@ -664,8 +664,11 @@ function extractMinerSlug(
   for (const candidate of [
     body.miner_slug,
     body.miner,
+    body.miner_name,
+    body.miner_id,
     (body.routed_miner as Record<string, unknown> | undefined)?.slug,
     receipt?.miner_slug,
+    receipt?.miner_name,
   ]) {
     if (typeof candidate === "string" && candidate.trim().length > 0) return candidate.trim();
   }
@@ -674,6 +677,7 @@ function extractMinerSlug(
     const first = payments[0] as Record<string, unknown>;
     if (typeof first.miner_slug === "string") return first.miner_slug;
     if (typeof first.miner === "string") return first.miner;
+    if (typeof first.miner_name === "string") return first.miner_name;
   }
   return null;
 }

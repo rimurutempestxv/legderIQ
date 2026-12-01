@@ -169,15 +169,16 @@ export function normalizeTelegraphResponse(
           normalized: null,
         };
       }
-      if (!parsed.data.verdict && washVolumePct === null) {
+      if (!parsed.data.verdict && washVolumePct === null && !parsed.data.summary) {
         return {
           intentId,
           schemaValid: false,
           isStale: false,
-          validationErrors: ["Response omitted both verdict and wash_volume_pct."],
+          validationErrors: ["Response omitted verdict, wash_volume_pct, and summary."],
           normalized: null,
         };
       }
+      const resolvedVerdict = parsed.data.verdict ?? (parsed.data.summary ? "inconclusive" : null);
       const signals = (parsed.data.signals ?? []).map((s) =>
         typeof s === "string" ? s : JSON.stringify(s),
       );
@@ -188,7 +189,7 @@ export function normalizeTelegraphResponse(
         validationErrors: [],
         normalized: {
           subject: parsed.data.subject ?? null,
-          verdict: parsed.data.verdict ?? null,
+          verdict: resolvedVerdict,
           washVolumePct,
           signals,
           summary: parsed.data.summary ?? null,

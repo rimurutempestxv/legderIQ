@@ -47,11 +47,11 @@ export const TokenHolderCountParamsSchema = z.object({
 
 // Live response schemas verified against GET /engine/v1/intents/:id
 export const WashTradingResponseSchema = z.object({
-  subject: z.string().optional(),
-  verdict: z.enum(["wash_trading", "likely_wash_trading", "inconclusive", "organic"]).optional(),
-  wash_volume_pct: z.union([z.number(), z.string()]).optional(),
-  signals: z.array(z.unknown()).optional(),
-  summary: z.string().optional(),
+  subject: z.string().nullish(),
+  verdict: z.enum(["wash_trading", "likely_wash_trading", "inconclusive", "organic"]).nullish(),
+  wash_volume_pct: z.union([z.number(), z.string()]).nullish(),
+  signals: z.array(z.unknown()).nullish(),
+  summary: z.string().nullish(),
 });
 
 export const TokenTotalSupplyResponseSchema = z.object({
