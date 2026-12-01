@@ -67,6 +67,7 @@ export interface TelegraphAskInput {
   query?: string;
   minerSlug?: string;
   maxBudgetUusdc?: number;
+  timeoutMs?: number;
   dryRun?: boolean;
 }
 
@@ -369,6 +370,7 @@ export class TelegraphClient {
     const endpointUrl = `${this.nodeBaseUrl}${path}`;
     const requestPayload = this.buildRequestBody(input);
 
+    const timeoutMs = input.timeoutMs ?? this.cfg.requestTimeoutMs;
     const send = async (extraHeaders: Record<string, string> = {}) =>
       this.fetchFn(endpointUrl, {
         method: "POST",
@@ -378,7 +380,7 @@ export class TelegraphClient {
           ...extraHeaders,
         },
         body: JSON.stringify(requestPayload),
-        signal: AbortSignal.timeout(this.cfg.requestTimeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
       });
 
     // Step 1: Unpaid probe to obtain live 402 Sepolia escrow challenge
@@ -491,7 +493,7 @@ export class TelegraphClient {
         Accept: "application/json",
       },
       body: JSON.stringify(requestPayload),
-      signal: AbortSignal.timeout(this.cfg.requestTimeoutMs),
+      signal: AbortSignal.timeout(input.timeoutMs ?? this.cfg.requestTimeoutMs),
     });
 
     const rawBody = await readSafeJson(res);

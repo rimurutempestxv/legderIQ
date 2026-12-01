@@ -566,7 +566,9 @@ export class ResearchOrchestrator {
 
       const [onchainRes, llamaRes, cgRes] = await Promise.allSettled([
         (async () => {
-          const block = await this.onchain.getLatestBlockNumber(job.protocol.networkSlug);
+          const latestBlock = await this.onchain.getLatestBlockNumber(job.protocol.networkSlug);
+          // Pin 12 blocks behind head (~2.4m on Ethereum) so all distributed RPC/Telegraph miners have indexed it
+          const block = latestBlock > 12n ? latestBlock - 12n : latestBlock;
           job.pinnedMainnetBlock = block.toString();
           const token = await this.onchain.verifyTokenSupply(
             job.protocol.primaryToken.contractAddress,
@@ -797,7 +799,46 @@ export class ResearchOrchestrator {
         intentId: string;
         params: Record<string, unknown>;
         query: string;
+        minerCandidates?: Array<string | undefined>;
       }
+
+      const hasCreds = this.telegraphClient.hasLiveCredentials();
+      const effectiveDryRun = job.dryRun || !hasCreds;
+
+      // When executing live paid calls, consult the Epoch leaderboard to avoid slow ZK-proving miners
+      // (>30s) and prevent all 4 parallel asks from queuing on a single miner simultaneously.
+      const [ocmBoard, washBoard] = !effectiveDryRun
+        ? await Promise.all([
+            this.providerManager
+              .getRankedMinersForIntent(TELEGRAPH_INTENTS.ONCHAIN_METRIC_VERIFY, 10)
+              .catch(() => ({ epoch: 0, miners: [] })),
+            this.providerManager
+              .getRankedMinersForIntent(TELEGRAPH_INTENTS.WASH_TRADING_DETECTION, 10)
+              .catch(() => ({ epoch: 0, miners: [] })),
+          ])
+        : [
+            { epoch: 0, miners: [] },
+            { epoch: 0, miners: [] },
+          ];
+
+      const fastOcmMiners = ocmBoard.miners
+        .filter((m) => m.activation_status === "active" && !/^zk-/i.test(m.miner_slug))
+        .map((m) => m.miner_slug);
+      const ocmCandidates: Array<string | undefined> =
+        fastOcmMiners.length >= 2
+          ? [fastOcmMiners[0], fastOcmMiners[1]]
+          : fastOcmMiners.length === 1
+            ? [fastOcmMiners[0], undefined]
+            : [undefined];
+
+      const activeWashMiners = washBoard.miners
+        .filter((m) => m.activation_status === "active")
+        .map((m) => m.miner_slug);
+      const nonTxlensWash = activeWashMiners.filter((slug) => slug.toLowerCase() !== "txlens");
+      const washCandidates: Array<string | undefined> =
+        nonTxlensWash.length > 0
+          ? [nonTxlensWash[0], activeWashMiners.find((s) => s !== nonTxlensWash[0]) ?? undefined]
+          : [undefined];
 
       const plannedCalls: PlannedTelegraphCall[] = [
         {
@@ -806,6 +847,7 @@ export class ResearchOrchestrator {
           intentId: TELEGRAPH_INTENTS.TOKEN_TOTAL_SUPPLY_VERIFY,
           params: { token: `${job.protocol.primaryToken.symbol} ${job.protocol.primaryToken.contractAddress} ${chainName}` },
           query: `Verify current total supply of ${job.protocol.primaryToken.symbol} (${job.protocol.primaryToken.contractAddress}) on ${chainName}.`,
+          minerCandidates: [undefined],
         },
         {
           taskKey: "telegraph:wash",
@@ -813,6 +855,7 @@ export class ResearchOrchestrator {
           intentId: TELEGRAPH_INTENTS.WASH_TRADING_DETECTION,
           params: { subject: `${job.protocol.primaryToken.symbol} (${job.protocol.name}) on ${chainName}` },
           query: `Analyze wash trading indicators and organic volume quality for ${job.protocol.name} (${job.protocol.primaryToken.symbol}) on ${chainName}.`,
+          minerCandidates: washCandidates,
         },
         ...(job.protocol.treasuryAddress && job.pinnedMainnetBlock
           ? [
@@ -827,6 +870,7 @@ export class ResearchOrchestrator {
                   metric: "balance",
                 },
                 query: `Verify native ETH balance of ${job.protocol.name} treasury ${job.protocol.treasuryAddress} at block ${job.pinnedMainnetBlock}.`,
+                minerCandidates: ocmCandidates,
               },
             ]
           : []),
@@ -836,6 +880,7 @@ export class ResearchOrchestrator {
           intentId: TELEGRAPH_INTENTS.TOKEN_HOLDER_COUNT,
           params: { token: job.protocol.primaryToken.contractAddress, chain: chainName },
           query: `Return distinct token holder count for ${job.protocol.primaryToken.symbol} (${job.protocol.primaryToken.contractAddress}) on ${chainName}.`,
+          minerCandidates: [undefined],
         },
       ];
 
@@ -843,9 +888,6 @@ export class ResearchOrchestrator {
         string,
         { execution: TelegraphAskExecutionResult; operatorHost: string; providerName: string }
       >();
-
-      const hasCreds = this.telegraphClient.hasLiveCredentials();
-      const effectiveDryRun = job.dryRun || !hasCreds;
 
       let settlementNetworkIdForLedger: string = SEPOLIA_CAIP2;
       if (this.persistence) {
@@ -858,8 +900,17 @@ export class ResearchOrchestrator {
         }
       }
 
+      const isServerless = process.env.VERCEL === "1" || process.env.SERVERLESS_SYNC_JOBS === "true";
+
       await Promise.all(
         plannedCalls.map(async (call) => {
+          const candidates =
+            !effectiveDryRun && call.minerCandidates && call.minerCandidates.length > 0
+              ? call.minerCandidates
+              : [undefined];
+          const perAttemptTimeoutMs =
+            isServerless && candidates.length > 1 ? 19_000 : isServerless ? 38_000 : undefined;
+
           this.upsertTask(job, call.taskKey, {
             taskType: "TELEGRAPH_INTENT_ASK",
             label: `Telegraph: ${call.intentId}`,
@@ -867,124 +918,154 @@ export class ResearchOrchestrator {
             status: "RUNNING",
             message: effectiveDryRun
               ? `Probing live Sepolia 402 escrow challenge (${hasCreds ? "dryRun enabled" : "no Telegraph credentials configured in .env"})...`
-              : `Purchasing ${call.intentId} via Ethereum Sepolia escrow...`,
+              : `Purchasing ${call.intentId} via Ethereum Sepolia escrow${candidates[0] ? ` (miner: ${candidates[0]})` : ""}...`,
           });
 
-          try {
-            const outcome = await this.paymentController.purchaseIntelligence({
-              jobId: job.id,
-              settlementNetworkId: settlementNetworkIdForLedger,
-              intentId: call.intentId,
-              params: call.params,
-              query: call.query,
-              timeWindow,
-              dryRun: effectiveDryRun,
-            });
+          let lastFailureReason: string | null = null;
+          let succeeded = false;
 
-            const ex = outcome.execution;
-            if (!ex) return;
+          for (let attemptIdx = 0; attemptIdx < candidates.length; attemptIdx++) {
+            const minerSlug = candidates[attemptIdx];
+            const attemptWindow = attemptIdx === 0 ? timeWindow : `${timeWindow}:fb:${minerSlug ?? "auto"}`;
 
-          const resolvedOp = ex.minerSlug
-            ? await this.providerManager.resolveMinerOperator(ex.minerSlug).catch(() => null)
-            : null;
-          const operatorHost = resolvedOp?.operatorHost ?? (ex.minerSlug ? `miner:${ex.minerSlug}` : "devnode.telegraphprotocol.com");
-          const providerName = resolvedOp?.name ?? ex.minerSlug ?? "Telegraph Node";
+            try {
+              const outcome = await this.paymentController.purchaseIntelligence({
+                jobId: job.id,
+                settlementNetworkId: settlementNetworkIdForLedger,
+                intentId: call.intentId,
+                params: call.params,
+                query: call.query,
+                minerSlug,
+                timeWindow: attemptWindow,
+                timeoutMs: perAttemptTimeoutMs,
+                dryRun: effectiveDryRun,
+              });
 
-          const actItem: TelegraphActivityItem = {
-            id: outcome.telegraphRequestId,
-            jobId: job.id,
-            protocolName: job.protocol.name,
-            intentId: call.intentId,
-            idempotencyKey: outcome.idempotencyKey,
-            settlementNetwork: ex.settlementNetwork,
-            settlementRail: ex.settlementRail,
-            status: ex.outcome,
-            httpStatus: ex.httpStatus,
-            quotedUsd: new Decimal(ex.quotedUusdc.toString()).div(1_000_000).toFixed(6),
-            billedUsd: ex.billedUsd.toFixed(6),
-            providerSlug: ex.minerSlug,
-            operatorHost,
-            receiptHash: ex.receiptHash,
-            rawReceiptHeader: ex.rawReceiptHeader,
-            parsedReceipt: ex.parsedReceipt,
-            requestPayload: ex.requestPayload,
-            rawResponseBody: ex.rawResponseBody,
-            errorMessage: ex.errorMessage,
-            timestamp: new Date().toISOString(),
-          };
-          job.telegraphActivity.push(actItem);
-          this.globalTelegraphActivity.unshift(actItem);
+              const ex = outcome.execution;
+              if (!ex) return;
 
-          if (ex.outcome === "SUCCEEDED" || ex.outcome === "PARTIAL") {
-            job.telegraphCallsUsed += 1;
-            job.totalSpentUsd = job.totalSpentUsd.plus(ex.billedUsd);
-            telegraphOutputs.set(call.intentId, { execution: ex, operatorHost, providerName });
-            this.upsertTask(job, call.taskKey, {
-              taskType: "TELEGRAPH_INTENT_ASK",
-              label: `Telegraph: ${call.intentId}`,
-              targetIntent: call.intentId,
-              status: ex.outcome === "PARTIAL" ? "PARTIAL" : "SUCCEEDED",
-              message: `Paid $${ex.billedUsd.toFixed(4)} via Sepolia escrow | Miner: ${ex.minerSlug ?? "routed"} | Receipt: ${ex.receiptHash ?? "attached"}`,
-            });
-          } else if (ex.outcome === "DRY_RUN") {
-            const reason = hasCreds
-              ? `Dry-run mode enabled: live HTTP 402 Sepolia escrow challenge verified ($${actItem.quotedUsd} quoted), no funds spent.`
-              : `Live HTTP 402 Sepolia escrow challenge verified ($${actItem.quotedUsd} quoted), but TELEGRAPH_PRIVATE_KEY / TELEGRAPH_API_KEY is not configured in .env. Marked UNAVAILABLE (never fabricated).`;
-            this.upsertTask(job, call.taskKey, {
-              taskType: "TELEGRAPH_INTENT_ASK",
-              label: `Telegraph: ${call.intentId}`,
-              targetIntent: call.intentId,
-              status: "SKIPPED",
-              message: reason,
-            });
-            this.recordGap(job, call.section, call.intentId, reason);
-          } else {
-            const reason = `Telegraph ${call.intentId} ${ex.outcome} (HTTP ${ex.httpStatus}): ${ex.errorMessage ?? "unavailable"}`;
+              const effectiveMiner = ex.minerSlug ?? minerSlug ?? null;
+              const resolvedOp = effectiveMiner
+                ? await this.providerManager.resolveMinerOperator(effectiveMiner).catch(() => null)
+                : null;
+              const operatorHost =
+                resolvedOp?.operatorHost ??
+                (effectiveMiner ? `miner:${effectiveMiner.toLowerCase()}` : "devnode.telegraphprotocol.com");
+              const providerName = resolvedOp?.name ?? effectiveMiner ?? "Telegraph Node";
+
+              const actItem: TelegraphActivityItem = {
+                id: outcome.telegraphRequestId,
+                jobId: job.id,
+                protocolName: job.protocol.name,
+                intentId: call.intentId,
+                idempotencyKey: outcome.idempotencyKey,
+                settlementNetwork: ex.settlementNetwork,
+                settlementRail: ex.settlementRail,
+                status: ex.outcome,
+                httpStatus: ex.httpStatus,
+                quotedUsd: new Decimal(ex.quotedUusdc.toString()).div(1_000_000).toFixed(6),
+                billedUsd: ex.billedUsd.toFixed(6),
+                providerSlug: effectiveMiner,
+                operatorHost,
+                receiptHash: ex.receiptHash,
+                rawReceiptHeader: ex.rawReceiptHeader,
+                parsedReceipt: ex.parsedReceipt,
+                requestPayload: ex.requestPayload,
+                rawResponseBody: ex.rawResponseBody,
+                errorMessage: ex.errorMessage,
+                timestamp: new Date().toISOString(),
+              };
+              job.telegraphActivity.push(actItem);
+              this.globalTelegraphActivity.unshift(actItem);
+
+              this.emit(job, {
+                eventId: randomUUID(),
+                jobId: job.id,
+                timestamp: new Date().toISOString(),
+                type: "telegraph.purchase",
+                telegraphRequestId: outcome.telegraphRequestId,
+                intentId: call.intentId,
+                settlementNetwork: SEPOLIA_CAIP2,
+                settlementRail: ex.settlementRail,
+                status: ex.outcome,
+                billedUsd: ex.billedUsd.toFixed(6),
+                providerSlug: effectiveMiner,
+                operatorHost,
+                receiptRef: ex.receiptHash,
+                errorMessage: ex.errorMessage,
+              });
+
+              if (ex.outcome === "SUCCEEDED" || ex.outcome === "PARTIAL") {
+                job.telegraphCallsUsed += 1;
+                job.totalSpentUsd = job.totalSpentUsd.plus(ex.billedUsd);
+                telegraphOutputs.set(call.intentId, { execution: ex, operatorHost, providerName });
+                this.upsertTask(job, call.taskKey, {
+                  taskType: "TELEGRAPH_INTENT_ASK",
+                  label: `Telegraph: ${call.intentId}`,
+                  targetIntent: call.intentId,
+                  status: ex.outcome === "PARTIAL" ? "PARTIAL" : "SUCCEEDED",
+                  message: `Paid $${ex.billedUsd.toFixed(4)} via Sepolia escrow | Miner: ${effectiveMiner ?? "routed"} | Receipt: ${ex.receiptHash ?? "attached"}`,
+                });
+                succeeded = true;
+                break;
+              } else if (ex.outcome === "DRY_RUN") {
+                const reason = hasCreds
+                  ? `Dry-run mode enabled: live HTTP 402 Sepolia escrow challenge verified ($${actItem.quotedUsd} quoted), no funds spent.`
+                  : `Live HTTP 402 Sepolia escrow challenge verified ($${actItem.quotedUsd} quoted), but TELEGRAPH_PRIVATE_KEY / TELEGRAPH_API_KEY is not configured in .env. Marked UNAVAILABLE (never fabricated).`;
+                this.upsertTask(job, call.taskKey, {
+                  taskType: "TELEGRAPH_INTENT_ASK",
+                  label: `Telegraph: ${call.intentId}`,
+                  targetIntent: call.intentId,
+                  status: "SKIPPED",
+                  message: reason,
+                });
+                this.recordGap(job, call.section, call.intentId, reason);
+                succeeded = true;
+                break;
+              } else {
+                lastFailureReason = `Telegraph ${call.intentId} ${ex.outcome} (HTTP ${ex.httpStatus}): ${ex.errorMessage ?? "unavailable"}`;
+                if (attemptIdx + 1 < candidates.length) {
+                  this.upsertTask(job, call.taskKey, {
+                    taskType: "TELEGRAPH_INTENT_ASK",
+                    label: `Telegraph: ${call.intentId}`,
+                    targetIntent: call.intentId,
+                    status: "RUNNING",
+                    message: `Primary miner failed (${ex.errorMessage ?? `HTTP ${ex.httpStatus}`}); retrying with fallback miner ${candidates[attemptIdx + 1] ?? "auto"}...`,
+                  });
+                }
+              }
+            } catch (err) {
+              if (err instanceof BudgetLimitExceededError || err instanceof TelegraphCredentialsError) {
+                lastFailureReason =
+                  err instanceof BudgetLimitExceededError
+                    ? `Spend guardrail enforced (${err.decision}): ${err.message}`
+                    : err.message;
+                break;
+              }
+              const errMsg = err instanceof Error ? err.message : String(err);
+              lastFailureReason = errMsg;
+              if (attemptIdx + 1 < candidates.length) {
+                this.upsertTask(job, call.taskKey, {
+                  taskType: "TELEGRAPH_INTENT_ASK",
+                  label: `Telegraph: ${call.intentId}`,
+                  targetIntent: call.intentId,
+                  status: "RUNNING",
+                  message: `Primary miner timed out/errored; retrying with fallback miner ${candidates[attemptIdx + 1] ?? "auto"}...`,
+                });
+              }
+            }
+          }
+
+          if (!succeeded && lastFailureReason) {
             this.upsertTask(job, call.taskKey, {
               taskType: "TELEGRAPH_INTENT_ASK",
               label: `Telegraph: ${call.intentId}`,
               targetIntent: call.intentId,
               status: "FAILED",
-              message: reason,
+              message: lastFailureReason,
             });
-            this.recordGap(job, call.section, call.intentId, reason);
+            this.recordGap(job, call.section, call.intentId, lastFailureReason);
           }
-
-          this.emit(job, {
-            eventId: randomUUID(),
-            jobId: job.id,
-            timestamp: new Date().toISOString(),
-            type: "telegraph.purchase",
-            telegraphRequestId: outcome.telegraphRequestId,
-            intentId: call.intentId,
-            settlementNetwork: SEPOLIA_CAIP2,
-            settlementRail: ex.settlementRail,
-            status: ex.outcome,
-            billedUsd: ex.billedUsd.toFixed(6),
-            providerSlug: ex.minerSlug,
-            operatorHost,
-            receiptRef: ex.receiptHash,
-            errorMessage: ex.errorMessage,
-          });
-        } catch (err) {
-          const reason =
-            err instanceof BudgetLimitExceededError
-              ? `Spend guardrail enforced (${err.decision}): ${err.message}`
-              : err instanceof TelegraphCredentialsError
-                ? err.message
-                : err instanceof Error
-                  ? err.message
-                  : String(err);
-
-          this.upsertTask(job, call.taskKey, {
-            taskType: "TELEGRAPH_INTENT_ASK",
-            label: `Telegraph: ${call.intentId}`,
-            targetIntent: call.intentId,
-            status: "FAILED",
-            message: reason,
-          });
-          this.recordGap(job, call.section, call.intentId, reason);
-        }
         }),
       );
 

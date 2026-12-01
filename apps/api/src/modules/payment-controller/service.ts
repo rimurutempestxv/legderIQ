@@ -55,6 +55,7 @@ export interface PaidIntentRequest {
   minerSlug?: string;
   timeWindow: string;
   maxBudgetUusdc?: bigint;
+  timeoutMs?: number;
   dryRun?: boolean;
 }
 
@@ -616,6 +617,7 @@ export class PaymentController {
         query: req.query,
         minerSlug: req.minerSlug,
         maxBudgetUusdc: Number(reserveUusdc),
+        timeoutMs: req.timeoutMs,
         dryRun,
       });
     } catch (err) {

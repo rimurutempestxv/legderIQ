@@ -148,7 +148,7 @@ export function createApiRuntime(
   const providerManager = new ProviderManager(config.TELEGRAPH_NODE_URL);
   const isServerless = process.env.VERCEL === "1" || process.env.SERVERLESS_SYNC_JOBS === "true";
   const effectiveTelegraphTimeoutMs = isServerless
-    ? Math.min(config.TELEGRAPH_REQUEST_TIMEOUT_MS, 25_000)
+    ? Math.min(config.TELEGRAPH_REQUEST_TIMEOUT_MS, 42_000)
     : config.TELEGRAPH_REQUEST_TIMEOUT_MS;
 
   const telegraphClient = new TelegraphClient({

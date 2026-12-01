@@ -149,7 +149,10 @@ export class ProviderManager {
     operatorHost: string;
   }> {
     const miners = await this.getMiners();
-    const found = miners.find((m) => m.slug === minerSlugOrId || m.id === minerSlugOrId);
+    const q = minerSlugOrId.trim().toLowerCase();
+    const found = miners.find(
+      (m) => m.slug.toLowerCase() === q || m.id === minerSlugOrId || m.name.toLowerCase() === q,
+    );
     if (!found) {
       return {
         telegraphMinerId: minerSlugOrId,
