@@ -100,16 +100,17 @@ function serializeTokenSupply(job: FullResearchJobState) {
 async function dispatch(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const rt = getRuntime();
-  const { config, authMode, registry, providerManager, telegraphClient, guardrails, orchestrator, audit, analyst } = rt;
+  const { config, storageMode, authMode, registry, providerManager, telegraphClient, guardrails, orchestrator, audit, analyst } = rt;
   const route = path.join("/");
 
   try {
     // 1. Health, Auth & Settings
     if (req.method === "GET" && route === "health") {
+      const rollingSpent = await orchestrator.getRolling24hSpentUsdAsync();
       return NextResponse.json({
         status: "ok",
         reviewerBypassAuth: config.DEMO_BYPASS_AUTH,
-        storageMode: process.env.DATABASE_URL ? "postgresql_configured" : "memory_ephemeral",
+        storageMode,
         settlementLayer: {
           network: "Ethereum Sepolia",
           caip2Id: SEPOLIA_CAIP2,
@@ -128,7 +129,7 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
           maxJobBudgetUsd: guardrails.maxJobBudgetUsd.toFixed(2),
           maxDailyBudgetUsd: guardrails.maxDailyBudgetUsd.toFixed(2),
           maxTelegraphCallsPerJob: guardrails.maxTelegraphCallsPerJob,
-          rolling24hSpentUsd: orchestrator.getRolling24hSpentUsd().toFixed(6),
+          rolling24hSpentUsd: rollingSpent.toFixed(6),
         },
         aiAnalyst: {
           geminiConfigured: analyst.isGeminiConfigured,
@@ -246,19 +247,19 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
     }
 
     if (req.method === "GET" && route === "research-jobs") {
-      const jobs = orchestrator.listJobs().map(serializeJobSummary);
+      const jobs = (await orchestrator.listJobsAsync(50)).map(serializeJobSummary);
       return NextResponse.json({ count: jobs.length, jobs });
     }
 
     if (req.method === "GET" && path.length === 2 && path[0] === "research-jobs") {
-      const job = orchestrator.getJob(path[1]!);
+      const job = await orchestrator.getJobAsync(path[1]!);
       if (!job) return NextResponse.json({ error: "Research job not found" }, { status: 404 });
       return NextResponse.json({ job: serializeJobSummary(job) });
     }
 
     // 5. SSE Stream
     if (req.method === "GET" && path.length === 3 && path[0] === "research-jobs" && path[2] === "events") {
-      const job = orchestrator.getJob(path[1]!);
+      const job = await orchestrator.getJobAsync(path[1]!);
       if (!job) return NextResponse.json({ error: "Research job not found" }, { status: 404 });
       const encoder = new TextEncoder();
       const stream = new ReadableStream({
@@ -292,7 +293,7 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
 
     // 6. Job Sub-Views
     if (req.method === "GET" && path.length >= 3 && path[0] === "research-jobs") {
-      const job = orchestrator.getJob(path[1]!);
+      const job = await orchestrator.getJobAsync(path[1]!);
       if (!job) return NextResponse.json({ error: "Research job not found" }, { status: 404 });
 
       if (path.length === 3 && path[2] === "income-statement") {
@@ -326,7 +327,7 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
     }
 
     if (req.method === "GET" && path.length === 2 && path[0] === "evidence") {
-      const ev = orchestrator.getEvidenceById(path[1]!);
+      const ev = await orchestrator.getEvidenceByIdAsync(path[1]!);
       if (!ev) return NextResponse.json({ error: "Evidence record not found" }, { status: 404 });
       return NextResponse.json({ evidence: ev });
     }
@@ -346,7 +347,7 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
     }
 
     if (req.method === "GET" && route === "telegraph/activity") {
-      const activity = orchestrator.getGlobalTelegraphActivity(100);
+      const activity = await orchestrator.getGlobalTelegraphActivityAsync(100);
       return NextResponse.json({ count: activity.length, settlementNetwork: SEPOLIA_CAIP2, activity });
     }
 
@@ -364,7 +365,8 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
     }
 
     if (req.method === "GET" && route === "audit-logs") {
-      return NextResponse.json({ count: audit.entries.length, entries: [...audit.entries].reverse().slice(0, 100) });
+      const entries = await audit.listRecent(100);
+      return NextResponse.json({ count: entries.length, entries });
     }
 
     return NextResponse.json({ error: `Not found: /api/v1/${route}` }, { status: 404 });

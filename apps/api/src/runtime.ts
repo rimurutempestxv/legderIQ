@@ -2,8 +2,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Decimal } from "decimal.js";
+import { getPrismaClient } from "@crypto-intel/db";
 import { loadEnvConfig, type EnvConfig } from "./config/env.js";
-import { InMemoryAuditLogger } from "./modules/audit-logging/service.js";
+import {
+  InMemoryAuditLogger,
+  PrismaAuditLogger,
+  ResilientAuditLogger,
+  type AuditLogger,
+} from "./modules/audit-logging/service.js";
 import { ProtocolRegistry } from "./modules/protocol-registry/service.js";
 import { ReadOnlyOnChainService } from "./modules/onchain-baseline/viem-reader.js";
 import { DefiLlamaConnector } from "./modules/onchain-baseline/defillama.js";
@@ -17,10 +23,16 @@ import {
 import {
   InMemoryPaymentLedgerStore,
   PaymentController,
+  PrismaPaymentLedgerStore,
   type SpendGuardrailConfig,
 } from "./modules/payment-controller/service.js";
 import { ResearchOrchestrator, type FullResearchJobState } from "./modules/orchestrator/service.js";
 import { LedgerIqAnalystService } from "./modules/ai-analyst/service.js";
+import {
+  isRealDatabaseUrl,
+  PrismaResearchPersistence,
+  type ResearchPersistenceStore,
+} from "./modules/persistence/prisma-store.js";
 
 function readLocalTelegraphWalletKey(): `0x${string}` | undefined {
   try {
@@ -79,8 +91,9 @@ export function serializeJobSummary(job: FullResearchJobState) {
 
 export interface ApiRuntimeBundle {
   config: EnvConfig;
+  storageMode: "postgresql_prisma" | "memory_ephemeral";
   authMode: "sepolia_escrow" | "anjoman_key";
-  audit: InMemoryAuditLogger;
+  audit: ResilientAuditLogger;
   registry: ProtocolRegistry;
   providerManager: ProviderManager;
   telegraphClient: TelegraphClient;
@@ -92,8 +105,11 @@ export interface ApiRuntimeBundle {
 export function createApiRuntime(
   envOverride: Partial<Record<string, string | undefined>> = {},
 ): ApiRuntimeBundle {
+  const rawDbUrl = envOverride.DATABASE_URL ?? process.env.DATABASE_URL;
+  const usePostgres = isRealDatabaseUrl(rawDbUrl);
+
   const config = loadEnvConfig({
-    DATABASE_URL: process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/crypto_intel?schema=public",
+    DATABASE_URL: rawDbUrl || "postgresql://postgres:postgres@localhost:5432/crypto_intel?schema=public",
     ...process.env,
     ...envOverride,
   });
@@ -104,7 +120,20 @@ export function createApiRuntime(
       ? "anjoman_key"
       : "sepolia_escrow";
 
-  const audit = new InMemoryAuditLogger();
+  let primaryAudit: AuditLogger | undefined;
+  let persistence: ResearchPersistenceStore | undefined;
+  let ledgerStore: InMemoryPaymentLedgerStore | PrismaPaymentLedgerStore = new InMemoryPaymentLedgerStore();
+
+  if (usePostgres) {
+    const db = getPrismaClient();
+    primaryAudit = new PrismaAuditLogger(db);
+    persistence = new PrismaResearchPersistence(db);
+    ledgerStore = new PrismaPaymentLedgerStore(db);
+  } else {
+    primaryAudit = new InMemoryAuditLogger();
+  }
+
+  const audit = new ResilientAuditLogger(primaryAudit);
   const registry = new ProtocolRegistry();
   const onchain = new ReadOnlyOnChainService({
     "ethereum-mainnet": config.MAINNET_RPC_URL,
@@ -139,7 +168,7 @@ export function createApiRuntime(
 
   const paymentController = new PaymentController(
     telegraphClient,
-    new InMemoryPaymentLedgerStore(),
+    ledgerStore,
     audit,
     guardrails,
   );
@@ -154,6 +183,7 @@ export function createApiRuntime(
     paymentController,
     audit,
     guardrails,
+    persistence,
   );
 
   const analyst = new LedgerIqAnalystService(registry, onchain, defillama, coingecko, {
@@ -163,6 +193,7 @@ export function createApiRuntime(
 
   return {
     config,
+    storageMode: persistence ? "postgresql_prisma" : "memory_ephemeral",
     authMode,
     audit,
     registry,

@@ -40,6 +40,7 @@ import {
 import { evaluateIndependentCorroboration } from "../evidence-receipts/service.js";
 import type { AuditLogger } from "../audit-logging/service.js";
 import { buildResearchReport, type GeneratedResearchReport } from "../reporting/service.js";
+import type { ResearchPersistenceStore } from "../persistence/prisma-store.js";
 
 // =============================================================================
 // Async Research Orchestrator & Job Worker (Module #2)
@@ -169,8 +170,22 @@ export class ResearchOrchestrator {
     private readonly paymentController: PaymentController,
     private readonly audit: AuditLogger,
     private readonly guardrails: SpendGuardrailConfig,
+    private readonly persistence?: ResearchPersistenceStore,
   ) {
     this.emitter.setMaxListeners(100);
+  }
+
+  get storageMode(): "postgresql_prisma" | "memory_ephemeral" {
+    return this.persistence ? "postgresql_prisma" : "memory_ephemeral";
+  }
+
+  private async persistJobSafe(job: FullResearchJobState): Promise<void> {
+    if (!this.persistence) return;
+    try {
+      await this.persistence.saveJobSnapshot(job);
+    } catch {
+      // Preserve in-memory execution if DB is momentarily unavailable
+    }
   }
 
   subscribe(jobId: string, listener: (ev: JobSseEvent) => void): () => void {
@@ -183,16 +198,89 @@ export class ResearchOrchestrator {
     return [...this.jobs.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  async listJobsAsync(limit = 50): Promise<FullResearchJobState[]> {
+    if (this.persistence) {
+      try {
+        const persisted = await this.persistence.listRecentJobs(limit);
+        const byId = new Map<string, FullResearchJobState>();
+        for (const j of this.jobs.values()) byId.set(j.id, j);
+        for (const j of persisted) {
+          if (!byId.has(j.id)) byId.set(j.id, j);
+        }
+        return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+      } catch {
+        // Fallback to in-memory map
+      }
+    }
+    return this.listJobs().slice(0, limit);
+  }
+
   getJob(jobId: string): FullResearchJobState | undefined {
     return this.jobs.get(jobId);
+  }
+
+  async getJobAsync(jobId: string): Promise<FullResearchJobState | undefined> {
+    const mem = this.jobs.get(jobId);
+    if (mem) return mem;
+    if (this.persistence) {
+      try {
+        const loaded = await this.persistence.loadJob(jobId);
+        if (loaded) {
+          this.jobs.set(loaded.id, loaded);
+          for (const ev of loaded.evidence) this.evidenceIndex.set(ev.id, ev);
+          return loaded;
+        }
+      } catch {
+        // Fallback
+      }
+    }
+    return undefined;
   }
 
   getEvidenceById(evidenceId: string): EvidenceRecordItem | undefined {
     return this.evidenceIndex.get(evidenceId);
   }
 
+  async getEvidenceByIdAsync(evidenceId: string): Promise<EvidenceRecordItem | undefined> {
+    const mem = this.evidenceIndex.get(evidenceId);
+    if (mem) return mem;
+    if (this.persistence) {
+      try {
+        const loaded = await this.persistence.loadEvidenceById(evidenceId);
+        if (loaded) {
+          this.evidenceIndex.set(loaded.id, loaded);
+          return loaded;
+        }
+      } catch {
+        // Fallback
+      }
+    }
+    return undefined;
+  }
+
   getGlobalTelegraphActivity(limit = 50): TelegraphActivityItem[] {
     return this.globalTelegraphActivity.slice(0, limit);
+  }
+
+  async getGlobalTelegraphActivityAsync(limit = 100): Promise<TelegraphActivityItem[]> {
+    if (this.persistence) {
+      try {
+        const persisted = await this.persistence.listGlobalTelegraphActivity(limit);
+        const seen = new Set<string>();
+        const merged: TelegraphActivityItem[] = [];
+        for (const item of [...this.globalTelegraphActivity, ...persisted]) {
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            merged.push(item);
+          }
+        }
+        merged.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+        return merged.slice(0, limit);
+      } catch {
+        // Fallback
+      }
+    }
+    return this.getGlobalTelegraphActivity(limit);
   }
 
   getRolling24hSpentUsd(): Decimal {
@@ -200,6 +288,17 @@ export class ResearchOrchestrator {
     return this.globalTelegraphActivity
       .filter((a) => Date.parse(a.timestamp) >= cutoff && (a.status === "SUCCEEDED" || a.status === "PARTIAL"))
       .reduce((sum, a) => sum.plus(new Decimal(a.billedUsd)), new Decimal(0));
+  }
+
+  async getRolling24hSpentUsdAsync(): Promise<Decimal> {
+    if (this.persistence) {
+      try {
+        return await this.persistence.getRolling24hSpentUsd();
+      } catch {
+        // Fallback
+      }
+    }
+    return this.getRolling24hSpentUsd();
   }
 
   private emit(job: FullResearchJobState, event: JobSseEvent): void {
@@ -748,6 +847,17 @@ export class ResearchOrchestrator {
       const hasCreds = this.telegraphClient.hasLiveCredentials();
       const effectiveDryRun = job.dryRun || !hasCreds;
 
+      let settlementNetworkIdForLedger: string = SEPOLIA_CAIP2;
+      if (this.persistence) {
+        try {
+          const ctx = await this.persistence.ensureJobContext(job.protocol);
+          settlementNetworkIdForLedger = ctx.settlementNetworkId;
+          await this.persistence.saveJobSnapshot(job);
+        } catch {
+          // Proceed in-memory if DB is temporarily unreachable
+        }
+      }
+
       for (const call of plannedCalls) {
         this.upsertTask(job, call.taskKey, {
           taskType: "TELEGRAPH_INTENT_ASK",
@@ -762,7 +872,7 @@ export class ResearchOrchestrator {
         try {
           const outcome = await this.paymentController.purchaseIntelligence({
             jobId: job.id,
-            settlementNetworkId: SEPOLIA_CAIP2,
+            settlementNetworkId: settlementNetworkIdForLedger,
             intentId: call.intentId,
             params: call.params,
             query: call.query,
@@ -1152,6 +1262,7 @@ export class ResearchOrchestrator {
           ? `Research complete for ${job.protocol.name}: all planned verifications succeeded.`
           : `Research completed with ${job.gaps.length} disclosed gap(s) for ${job.protocol.name}. Verified metrics are ready.`,
       );
+      await this.persistJobSafe(job);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       job.errorMessage = msg;
@@ -1161,6 +1272,7 @@ export class ResearchOrchestrator {
         job.status = "FAILED";
         job.completedAt = new Date().toISOString();
       }
+      await this.persistJobSafe(job);
     }
   }
 }

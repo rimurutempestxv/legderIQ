@@ -10,3 +10,10 @@ export {
   type AnalystMetricHighlight,
   type AnalystCitation,
 } from "./modules/ai-analyst/service.js";
+export {
+  PrismaResearchPersistence,
+  serializeJobForStorage,
+  deserializeJobFromStorage,
+  isRealDatabaseUrl,
+  type ResearchPersistenceStore,
+} from "./modules/persistence/prisma-store.js";
