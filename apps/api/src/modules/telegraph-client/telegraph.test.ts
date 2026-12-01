@@ -189,4 +189,53 @@ describe("TelegraphClient — Sepolia Escrow Policy & EIP-191 Signing", () => {
     const epoch = await providerMgr.getEpoch();
     expect(epoch.current_epoch).toBeGreaterThan(0);
   }, 25_000);
+
+  it("omits max_budget_usdc in anjoman_key mode and sends Bearer auth to /engine/ask", async () => {
+    let capturedUrl = "";
+    let capturedBody: Record<string, unknown> = {};
+    let capturedAuth = "";
+
+    const mockFetch: typeof fetch = async (url, init) => {
+      capturedUrl = String(url);
+      capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      capturedAuth = (init?.headers as Record<string, string>)?.Authorization ?? "";
+      return new Response(
+        JSON.stringify({
+          result: {
+            answer: { total_supply: 1000000000 },
+            miner_slug: "tsup-llama",
+            fulfillment: { status: "complete", payments: [{ miner_slug: "tsup-llama", amount_uusdc: 10000 }] },
+          },
+          receipt: { receipt_hash: "0xanjoman123", amount_uusdc: 10000, epoch: 77 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const client = new TelegraphClient({
+      nodeUrl: "https://devnode.telegraphprotocol.com",
+      apiUrl: "https://backend.telegraphprotocol.com",
+      sepoliaRpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
+      diamondAddress: DEFAULT_TELEGRAPH_DIAMOND,
+      authMode: "anjoman_key",
+      apiKey: "anjoman_test_key_only",
+      maxBudgetUusdc: 100_000,
+      requestTimeoutMs: 15_000,
+      fetchImpl: mockFetch,
+    });
+
+    const res = await client.executeAsk({
+      intentId: TELEGRAPH_INTENTS.TOKEN_TOTAL_SUPPLY_VERIFY,
+      params: { token: "UNI ethereum" },
+      query: "Verify UNI supply",
+    });
+
+    expect(capturedUrl).toBe("https://backend.telegraphprotocol.com/engine/ask");
+    expect(capturedAuth).toBe("Bearer anjoman_test_key_only");
+    expect(capturedBody).not.toHaveProperty("max_budget_usdc");
+    expect(res.outcome).toBe("SUCCEEDED");
+    expect(res.settlementRail).toBe("ANJOMAN_ESCROW");
+    expect(res.billedUsd.toFixed(6)).toBe("0.010000");
+    expect(res.receiptHash).toBe("0xanjoman123");
+  });
 });

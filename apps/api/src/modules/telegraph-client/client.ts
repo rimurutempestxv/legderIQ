@@ -344,7 +344,7 @@ export class TelegraphClient {
     return this.executeViaSepoliaEscrow(input);
   }
 
-  private buildRequestBody(input: TelegraphAskInput): Record<string, unknown> {
+  private buildRequestBody(input: TelegraphAskInput, includeMaxBudget = true): Record<string, unknown> {
     const body: Record<string, unknown> = {
       intent: input.intentId.trim().toUpperCase(),
     };
@@ -354,9 +354,9 @@ export class TelegraphClient {
     if (input.query && input.query.trim().length > 0) {
       body.query = input.query.trim();
     }
-    // Single-miner calls do not send max_budget_usdc (per official Telegraph spec)
+    // Single-miner calls and Anjoman backend (/engine/ask) do not accept max_budget_usdc
     const budget = input.maxBudgetUusdc ?? this.cfg.maxBudgetUusdc;
-    if (!input.minerSlug && budget > 0) {
+    if (includeMaxBudget && !input.minerSlug && budget > 0) {
       body.max_budget_usdc = Math.min(budget, 260_000);
     }
     return body;
@@ -452,7 +452,7 @@ export class TelegraphClient {
       ? `/engine/ask/${encodeURIComponent(input.minerSlug)}`
       : "/engine/ask";
     const endpointUrl = `${this.apiBaseUrl}${path}`;
-    const requestPayload = this.buildRequestBody(input);
+    const requestPayload = this.buildRequestBody(input, false);
 
     if (input.dryRun) {
       return {
@@ -587,9 +587,14 @@ export class TelegraphClient {
     const minerSlug = extractMinerSlug(bodyObj, fulfillment, parsedReceipt);
     const externalRequestId = extractExternalRequestId(bodyObj, parsedReceipt);
     const ledgerEpoch = extractLedgerEpoch(parsedReceipt, bodyObj);
+    const detailMsg = Array.isArray(bodyObj.message)
+      ? bodyObj.message.map(String).join("; ")
+      : typeof bodyObj.message === "string"
+        ? bodyObj.message
+        : null;
     const errorMessage = isSuccess
       ? null
-      : String(bodyObj.reason ?? bodyObj.error ?? bodyObj.message ?? `HTTP ${args.res.status}`);
+      : String(bodyObj.reason ?? detailMsg ?? bodyObj.error ?? `HTTP ${args.res.status}`);
 
     return {
       outcome,
