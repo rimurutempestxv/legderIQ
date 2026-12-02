@@ -370,12 +370,13 @@ export class AuthQuotaService {
     let dbResearch: number[] = [];
     let dbAsk: number[] = [];
 
-    if (this.cfg.db && /^[0-9a-f-]{36}$/i.test(userId)) {
+    if (this.cfg.db) {
       try {
         const since = new Date(nowMs - QUOTA_WINDOW_MS);
         const logs = await this.cfg.db.auditLog.findMany({
           where: {
-            actorUserId: userId,
+            entityType: "UserQuota",
+            entityId: userId,
             action: { in: ["USER_QUOTA_RESEARCH", "USER_QUOTA_ASK"] },
             createdAt: { gte: since },
           },
@@ -450,12 +451,13 @@ export class AuthQuotaService {
     }
     this.memQuota.set(user.id, history);
 
-    if (this.cfg.db && /^[0-9a-f-]{36}$/i.test(user.id)) {
+    if (this.cfg.db) {
       try {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id);
         await this.cfg.db.auditLog.create({
           data: {
             actorType: "USER",
-            actorUserId: user.id,
+            userId: isUuid ? user.id : null,
             action: kind === "research" ? "USER_QUOTA_RESEARCH" : "USER_QUOTA_ASK",
             entityType: "UserQuota",
             entityId: user.id,
