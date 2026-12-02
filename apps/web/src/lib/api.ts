@@ -418,7 +418,41 @@ export interface AnalystResponse {
   answeredAt: string;
 }
 
+export interface ToolkitReceiptDto {
+  settlementNetwork: string;
+  settlementRail: string;
+  billedUsd: string;
+  minerSlug: string | null;
+  operatorHost: string;
+  receiptHash: string | null;
+  httpStatus: number;
+}
+
+export interface ToolkitRunResponse {
+  tool: "sanctions" | "fraud" | "tx_lookup" | "gas";
+  intentId: string;
+  status: "SUCCEEDED" | "PARTIAL" | "DRY_RUN" | "FAILED";
+  severity: "safe" | "caution" | "danger" | "info";
+  headline: string;
+  plainEnglish: string;
+  data: Record<string, unknown>;
+  disclaimer: string;
+  receipt: ToolkitReceiptDto;
+  rawResponse: unknown;
+  checkedAt: string;
+  quota?: UserQuotaSnapshotDto;
+}
+
 export const apiClient = {
+  runToolkitTool: (body: {
+    tool: "sanctions" | "fraud" | "tx_lookup" | "gas";
+    input?: string;
+    chain?: "ethereum" | "arbitrum" | "polygon" | "base";
+  }) =>
+    fetchApi<ToolkitRunResponse>("/api/v1/tools/run", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   askAnalyst: (question: string) =>
     fetchApi<AnalystResponse>("/api/v1/ask", {
       method: "POST",

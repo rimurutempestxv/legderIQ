@@ -29,6 +29,7 @@ import {
 import { ResearchOrchestrator, type FullResearchJobState } from "./modules/orchestrator/service.js";
 import { LedgerIqAnalystService } from "./modules/ai-analyst/service.js";
 import { AuthQuotaService } from "./modules/auth/service.js";
+import { CryptoToolkitService } from "./modules/toolkit/service.js";
 import {
   isRealDatabaseUrl,
   PrismaResearchPersistence,
@@ -102,6 +103,7 @@ export interface ApiRuntimeBundle {
   orchestrator: ResearchOrchestrator;
   analyst: LedgerIqAnalystService;
   authService: AuthQuotaService;
+  toolkit: CryptoToolkitService;
 }
 
 export function createApiRuntime(
@@ -206,6 +208,8 @@ export function createApiRuntime(
     db: prismaDb,
   });
 
+  const toolkit = new CryptoToolkitService(telegraphClient, providerManager, audit);
+
   return {
     config,
     storageMode: persistence ? "postgresql_prisma" : "memory_ephemeral",
@@ -218,5 +222,6 @@ export function createApiRuntime(
     orchestrator,
     analyst,
     authService,
+    toolkit,
   };
 }

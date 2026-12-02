@@ -5,6 +5,7 @@ import { IconButton } from "@/components/ui/icon-button";
 
 export type FooterNavSection =
   | "overview"
+  | "toolkit"
   | "workspace"
   | "discovery"
   | "telegraph"
@@ -45,6 +46,9 @@ export function SiteFooter({ mode, onToggleMode, onNavigate, onOpenMethodology }
           <nav aria-label="Footer navigation" className="liq-footer-nav">
             <button type="button" className="liq-footer-link" onClick={() => onNavigate("overview")}>
               Overview
+            </button>
+            <button type="button" className="liq-footer-link" onClick={() => onNavigate("toolkit")}>
+              Crypto Toolkit
             </button>
             <button type="button" className="liq-footer-link" onClick={() => onNavigate("discovery")}>
               Discovery

@@ -50,6 +50,7 @@ import {
   Receipt,
   Search,
   Settings2,
+  ShieldCheck,
   Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/icon-button-utils/button";
@@ -71,6 +72,7 @@ import { useLedgerTheme } from "./Providers";
 import { HeroBanner } from "./HeroBanner";
 import { SiteFooter } from "./SiteFooter";
 import { LoginStage } from "./LoginStage";
+import { CryptoToolkitView } from "./CryptoToolkitView";
 import ResearchLauncher, {
   type LaunchPayload,
   type LauncherMode,
@@ -80,7 +82,7 @@ import ResearchLauncher, {
 const { Header, Content } = Layout;
 const { Paragraph, Text, Title } = Typography;
 
-type NavSection = "overview" | "workspace" | "discovery" | "telegraph" | "reports" | "settings";
+type NavSection = "overview" | "toolkit" | "workspace" | "discovery" | "telegraph" | "reports" | "settings";
 
 export interface PlatformAppProps {
   initialEpochNumber?: number;
@@ -252,6 +254,13 @@ export function PlatformApp({
       items: [
         { id: "overview", href: "#overview", label: "Overview", icon: <House size={17} /> },
         {
+          id: "toolkit",
+          href: "#toolkit",
+          label: "Crypto Toolkit",
+          icon: <ShieldCheck size={17} />,
+          badge: "4",
+        },
+        {
           id: "workspace",
           href: "#workspace",
           label: "Workspace",
@@ -331,7 +340,7 @@ export function PlatformApp({
       handleNavClick("settings");
       return;
     }
-    if (["overview", "workspace", "discovery", "telegraph", "reports", "settings"].includes(item.id)) {
+    if (["overview", "toolkit", "workspace", "discovery", "telegraph", "reports", "settings"].includes(item.id)) {
       handleNavClick(item.id as NavSection);
     }
   };
@@ -858,8 +867,46 @@ export function PlatformApp({
                   </Card>
                 </MagicCard>
               )}
+
+              {/* Quick Entry Card to Everyday Crypto Toolkit */}
+              <MagicCard gradientSize={280} radius={16}>
+                <Card className="liq-magic-inner-card" size="small">
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      padding: "4px 4px",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+                      <ShieldCheck size={20} style={{ color: "var(--green)", flexShrink: 0 }} />
+                      <div>
+                        <Text strong style={{ display: "block", fontSize: 14 }}>
+                          Everyday Crypto Safety &amp; Fee Toolkit
+                        </Text>
+                        <Text type="secondary" style={{ fontSize: 12.5 }}>
+                          Run 1-click Sanctions Screening, Fraud Risk Scoring, Tx Hash Explanations, and Live Multi-Chain Gas Checks via Telegraph.
+                        </Text>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => setSection("toolkit")}>
+                      <ShieldCheck size={14} />
+                      <span>Open Crypto Toolkit</span>
+                      <ArrowUpRight size={14} />
+                    </Button>
+                  </div>
+                </Card>
+              </MagicCard>
             </Space>
           )}
+
+          {/* --------------------------------------------------------------- */}
+          {/* VIEW 1B: EVERYDAY CRYPTO TOOLKIT (4 LIVE TELEGRAPH TOOLS)        */}
+          {/* --------------------------------------------------------------- */}
+          {section === "toolkit" && <CryptoToolkitView />}
 
           {/* --------------------------------------------------------------- */}
           {/* VIEW 2: PROTOCOL RESEARCH WORKSPACE                             */}

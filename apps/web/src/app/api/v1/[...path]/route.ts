@@ -134,7 +134,7 @@ function serializeTokenSupply(job: FullResearchJobState) {
 async function dispatch(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const rt = getRuntime();
-  const { config, storageMode, authMode, registry, providerManager, telegraphClient, guardrails, orchestrator, audit, analyst, authService } = rt;
+  const { config, storageMode, authMode, registry, providerManager, telegraphClient, guardrails, orchestrator, audit, analyst, authService, toolkit } = rt;
   const route = path.join("/");
   const cookieHeader = req.headers.get("cookie");
   const secureCookie = isSecureCookieRequest(req);
@@ -556,6 +556,55 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
       }
       const { quota, quotaCookieToken } = await authService.consumeQuota(user, "ask", cookieHeader);
       const result = await analyst.ask(question);
+      const res = NextResponse.json({ ...result, quota });
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(QUOTA_COOKIE_NAME, quotaCookieToken, { maxAgeSeconds: 24 * 60 * 60, secure: secureCookie }),
+      );
+      return res;
+    }
+
+    // 8. Everyday Crypto Toolkit (Sanctions, Fraud Risk, Tx Explainer, Live Gas via Telegraph)
+    if (req.method === "POST" && route === "tools/run") {
+      const user = resolveRequestUser(req, rt);
+      if (!user) {
+        return NextResponse.json(
+          { error: "Please sign in to run live Crypto Toolkit checks.", code: "AUTH_REQUIRED" },
+          { status: 401 },
+        );
+      }
+      const body = (await req.json().catch(() => ({}))) as {
+        tool?: string;
+        input?: string;
+        chain?: string;
+      };
+      const tool = body.tool;
+      const rawInput = typeof body.input === "string" ? body.input.trim() : "";
+      const rawChain = typeof body.chain === "string" ? body.chain.trim().toLowerCase() : "ethereum";
+      const chain = (["ethereum", "arbitrum", "polygon", "base"].includes(rawChain)
+        ? rawChain
+        : "ethereum") as "ethereum" | "arbitrum" | "polygon" | "base";
+
+      if (!tool || !["sanctions", "fraud", "tx_lookup", "gas"].includes(tool)) {
+        return NextResponse.json({ error: "Invalid tool. Choose sanctions, fraud, tx_lookup, or gas." }, { status: 400 });
+      }
+      if (tool !== "gas" && (rawInput.length < 2 || rawInput.length > 300)) {
+        return NextResponse.json({ error: "Please provide a valid wallet address, tx hash, or subject (2–300 chars)." }, { status: 400 });
+      }
+      if (tool === "tx_lookup" && !/^0x[a-fA-F0-9]{64}$/.test(rawInput)) {
+        return NextResponse.json({ error: "Transaction hash must be a valid 0x-prefixed 64-hex-character hash." }, { status: 400 });
+      }
+
+      const { quota, quotaCookieToken } = await authService.consumeQuota(user, "ask", cookieHeader);
+      const result =
+        tool === "sanctions"
+          ? await toolkit.checkSanctions(rawInput)
+          : tool === "fraud"
+            ? await toolkit.checkFraudRisk(rawInput)
+            : tool === "tx_lookup"
+              ? await toolkit.lookupTransaction(rawInput, chain)
+              : await toolkit.checkGasPrice(chain);
+
       const res = NextResponse.json({ ...result, quota });
       res.headers.append(
         "Set-Cookie",

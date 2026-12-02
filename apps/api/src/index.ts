@@ -30,3 +30,9 @@ export {
   type UserQuotaSnapshot,
   type QuotaActionKind,
 } from "./modules/auth/service.js";
+export {
+  CryptoToolkitService,
+  type ToolkitToolId,
+  type ToolkitChain,
+  type ToolkitRunResult,
+} from "./modules/toolkit/service.js";
