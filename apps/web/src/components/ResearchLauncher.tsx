@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Alert, Drawer, Tooltip } from "antd";
-import { BookOpen, Check, Copy, Play, ArrowUpRight } from "lucide-react";
+import { Alert, Descriptions, Drawer, Modal, Tag, Tooltip } from "antd";
+import { BookOpen, Check, Copy, FileText, Play, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/icon-button-utils/button";
 import { MagicCard } from "@/registry/magicui/magic-card";
 import { VerificationBadge } from "./StatusBadge";
@@ -229,6 +229,7 @@ export default function ResearchLauncher({
   const [customSlug, setCustomSlug] = useState<string>("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [internalDrawerOpen, setInternalDrawerOpen] = useState<boolean>(false);
+  const [sampleReportOpen, setSampleReportOpen] = useState<boolean>(false);
   const [localLaunching, setLocalLaunching] = useState<boolean>(false);
   const [lastReceipt, setLastReceipt] = useState<{
     jobId: string;
@@ -500,6 +501,18 @@ export default function ResearchLauncher({
                 })}
               </div>
 
+              {/* Sample Report Preview Trigger */}
+              <Tooltip title="Inspect a real recorded Uniswap v3 audit output (Mainnet supply check, valuation multiples, and Sepolia receipts) without waiting.">
+                <button
+                  type="button"
+                  className="liq-rl-invariants-btn"
+                  onClick={() => setSampleReportOpen(true)}
+                >
+                  <FileText size={13.5} />
+                  <span>Sample Report</span>
+                </button>
+              </Tooltip>
+
               {/* Methodology & Guardrails Drawer Trigger */}
               <Tooltip title="Read how metrics are verified, reported, or marked UNAVAILABLE, plus the hard spend caps enforced on every audit.">
                 <button
@@ -511,6 +524,18 @@ export default function ResearchLauncher({
                   <span>Methodology</span>
                 </button>
               </Tooltip>
+
+              {/* Docs Link */}
+              <a
+                href="https://github.com/rimurutempestxv/legderIQ/blob/main/docs/REVIEWER_GUIDE.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="liq-rl-invariants-btn"
+                style={{ textDecoration: "none" }}
+              >
+                <span>Docs</span>
+                <ArrowUpRight size={13} />
+              </a>
             </div>
           </div>
 
@@ -792,6 +817,33 @@ export default function ResearchLauncher({
             </div>
           </div>
 
+          {/* Visible Plain-English Key Terms Strip (never requires hover to understand) */}
+          <div
+            style={{
+              padding: "10px 18px",
+              borderTop: "1px solid var(--liq-border)",
+              fontSize: 11.5,
+              lineHeight: 1.55,
+              color: "var(--liq-ink-muted)",
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "6px 14px",
+            }}
+          >
+            <span>
+              <strong style={{ color: "var(--ink)" }}>Telegraph:</strong> marketplace of independent data miners
+            </span>
+            <span>
+              <strong style={{ color: "var(--ink)" }}>Epoch:</strong> 3-hour miner ranking cycle
+            </span>
+            <span>
+              <strong style={{ color: "var(--ink)" }}>Intents:</strong> standardized on-chain queries (supply, holders, wash risk)
+            </span>
+            <span>
+              <strong style={{ color: "var(--ink)" }}>Sepolia Escrow:</strong> testnet payment rail (reads come from Ethereum Mainnet)
+            </span>
+          </div>
+
           {/* Live Job Dispatch Receipt */}
           {lastReceipt && (
             <div className="liq-rl-receipt" role="status">
@@ -816,6 +868,92 @@ export default function ResearchLauncher({
           )}
         </div>
       </MagicCard>
+
+      {/* Sample Audit Report Modal (Real Recorded Uniswap v3 Output) */}
+      <Modal
+        open={sampleReportOpen}
+        onCancel={() => setSampleReportOpen(false)}
+        footer={null}
+        width={680}
+        title={
+          <div>
+            <div className="liq-eyebrow">RECORDED LIVE AUDIT SNAPSHOT · UNISWAP V3 (30D)</div>
+            <div style={{ fontSize: 16, fontWeight: 600, marginTop: 2 }}>
+              Sample Evidence-Backed Protocol Report
+            </div>
+          </div>
+        }
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 10 }}>
+          <Alert
+            type="info"
+            showIcon
+            message="Recorded from live Ethereum Mainnet RPC + DefiLlama + CoinGecko + Telegraph Sepolia run (0 gaps, $0.04 billed)"
+            description="Launch your own live audit below to fetch fresh pinned-block data and export downloadable PDF, CSV, and JSON bundles."
+          />
+
+          <Descriptions bordered size="small" column={2}>
+            <Descriptions.Item label="UNI Token (ERC-20)" span={2}>
+              <code className="liq-mono">0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984</code>{" "}
+              <Tag color="success" className="liq-mono">Mainnet viem VERIFIED</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="Core Protocol (v3 Factory)" span={2}>
+              <code className="liq-mono">0x1F98431c8aD98523631AE4a59f267346ea31F984</code>
+            </Descriptions.Item>
+            <Descriptions.Item label="Authoritative Total Supply">
+              <strong className="liq-mono">1,000,000,000 UNI</strong>
+            </Descriptions.Item>
+            <Descriptions.Item label="Cross-Source Check">
+              <Tag color="error" className="liq-mono">CONTRADICTION Δ 11.47%</Tag>
+              <div style={{ fontSize: 11, color: "var(--liq-ink-muted)", marginTop: 2 }}>
+                CoinGecko reported ~885.28M vs. Mainnet 1.00B
+              </div>
+            </Descriptions.Item>
+            <Descriptions.Item label="Annualized Fee Run-Rate">
+              <strong className="liq-mono">$650.32M</strong> <Tag className="liq-mono">ESTIMATED</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="Annualized Revenue Run-Rate">
+              <strong className="liq-mono">$79.12M</strong> <Tag className="liq-mono">ESTIMATED</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="P/F Ratio (MCap / Fees)">
+              <strong className="liq-mono">4.50x</strong>
+            </Descriptions.Item>
+            <Descriptions.Item label="P/S Ratio (MCap / Revenue)">
+              <strong className="liq-mono">36.98x</strong>
+            </Descriptions.Item>
+            <Descriptions.Item label="FDV / Revenue (On-Chain FDV)">
+              <strong className="liq-mono">60.92x</strong>
+            </Descriptions.Item>
+            <Descriptions.Item label="Distinct Token Holders">
+              <strong className="liq-mono">432,929</strong> <Tag color="success" className="liq-mono">Telegraph</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="Sample Sepolia Receipt" span={2}>
+              <code className="liq-mono" style={{ fontSize: 11, wordBreak: "break-all" }}>
+                0xb231964cc3360a25c3b94bdfb1bbc29a30fc2da79b1e0ba132fba37be71601ff
+              </code>
+            </Descriptions.Item>
+          </Descriptions>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <Button variant="outline" size="sm" onClick={() => setSampleReportOpen(false)}>
+              Close
+            </Button>
+            <Button
+              variant="accent"
+              size="sm"
+              onClick={() => {
+                setSampleReportOpen(false);
+                setMode("golden-path");
+                setSelectedProtocolId("uniswap-v3");
+                void handleLaunch();
+              }}
+            >
+              <Play size={13} />
+              <span>Run Fresh Live Audit</span>
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Slide-Over Audit Methodology & Guardrails Drawer (Esc to close) */}
       <Drawer

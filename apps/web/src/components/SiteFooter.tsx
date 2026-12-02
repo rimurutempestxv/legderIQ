@@ -64,6 +64,15 @@ export function SiteFooter({ mode, onToggleMode, onNavigate, onOpenMethodology }
               </button>
             )}
             <a
+              href="https://github.com/rimurutempestxv/legderIQ/blob/main/docs/REVIEWER_GUIDE.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="liq-footer-link"
+            >
+              <span>Docs</span>
+              <ArrowUpRight size={12} />
+            </a>
+            <a
               href="https://github.com/rimurutempestxv/legderIQ"
               target="_blank"
               rel="noopener noreferrer"

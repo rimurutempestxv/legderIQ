@@ -82,7 +82,15 @@ const { Paragraph, Text, Title } = Typography;
 
 type NavSection = "overview" | "workspace" | "discovery" | "telegraph" | "reports" | "settings";
 
-export function PlatformApp() {
+export interface PlatformAppProps {
+  initialEpochNumber?: number;
+  initialTotalIntents?: number;
+}
+
+export function PlatformApp({
+  initialEpochNumber,
+  initialTotalIntents = 136,
+}: PlatformAppProps = {}) {
   const queryClient = useQueryClient();
   const { mode, toggleMode } = useLedgerTheme();
   const screens = Grid.useBreakpoint();
@@ -801,9 +809,9 @@ export function PlatformApp() {
               {/* Minimal Editorial Hero with Live Grounded Ask-a-Question Bar */}
               <HeroBanner
                 isDesktop={isDesktop}
-                epochNumber={catalogQuery.data?.epoch?.current_epoch}
+                epochNumber={catalogQuery.data?.epoch?.current_epoch ?? initialEpochNumber}
                 epochLoading={catalogQuery.isPending}
-                totalIntents={catalogQuery.data?.totalCanonicalIntents ?? 136}
+                totalIntents={catalogQuery.data?.totalCanonicalIntents ?? initialTotalIntents}
                 geminiConfigured={Boolean(
                   (health as (typeof health & { aiAnalyst?: { geminiConfigured?: boolean } }) | undefined)
                     ?.aiAnalyst?.geminiConfigured,

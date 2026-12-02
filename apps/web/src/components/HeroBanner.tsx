@@ -94,8 +94,6 @@ export function HeroBanner({
                     </span>
                   </Tooltip>
                 </span>
-              ) : epochLoading ? (
-                <span>SYNCING TELEGRAPH NETWORK…</span>
               ) : (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                   <Tooltip title="Telegraph Protocol: decentralized marketplace of independent data miners paid per query via Ethereum Sepolia testnet escrow.">
