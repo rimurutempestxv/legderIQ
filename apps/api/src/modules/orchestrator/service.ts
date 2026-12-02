@@ -834,13 +834,14 @@ export class ResearchOrchestrator {
       const activeWashMiners = washBoard.miners
         .filter((m) => m.activation_status === "active")
         .map((m) => m.miner_slug);
-      // Prefer dedicated wash-trading miners (wash-dex-search, wash-dex-boost, wash-gecko-trend)
-      // over generic oracles, with txlens / a1-preflight as fallback to avoid single-miner queuing.
-      const dedicatedWash = activeWashMiners.filter((slug) => /^wash-/i.test(slug));
-      const fallbackWash = activeWashMiners.filter(
-        (slug) => !/^wash-/i.test(slug) && !/^chainsight-/i.test(slug),
-      );
-      const washPool = [...dedicatedWash, ...fallbackWash, ...activeWashMiners.filter((s) => /^chainsight-/i.test(s))];
+      // Prefer structured wash-verdict miners (txlens, wash-dex-search, a1-preflight, praman-compliance-miner)
+      // and demote generic/trending feeds (wash-gecko-trend, chainsight-oracle) that omit wash verdicts.
+      const lowSignalWash = /^(wash-gecko-trend|chainsight-oracle)$/i;
+      const preferredWash = activeWashMiners.filter((slug) => !lowSignalWash.test(slug));
+      const washPool = [
+        ...preferredWash,
+        ...activeWashMiners.filter((slug) => lowSignalWash.test(slug)),
+      ];
       const washCandidates: Array<string | undefined> =
         washPool.length >= 2
           ? [washPool[0], washPool[1]]

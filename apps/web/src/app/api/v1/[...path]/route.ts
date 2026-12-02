@@ -6,11 +6,17 @@ import {
 } from "@crypto-intel/shared";
 import {
   AddressValidationError,
+  AuthError,
   createApiRuntime,
+  DailyQuotaExceededError,
+  formatSetCookie,
+  QUOTA_COOKIE_NAME,
   renderReportToPdfBuffer,
   SEPOLIA_CAIP2,
   serializeJobSummary,
+  SESSION_COOKIE_NAME,
   type ApiRuntimeBundle,
+  type AuthenticatedUser,
 } from "@crypto-intel/api";
 import type { FullResearchJobState } from "../../../../../../api/src/modules/orchestrator/service";
 
@@ -26,10 +32,38 @@ function getRuntime(): ApiRuntimeBundle {
   if (!globalForRuntime.__ledgeriqRuntime) {
     globalForRuntime.__ledgeriqRuntime = createApiRuntime({
       NODE_ENV: process.env.NODE_ENV || "production",
-      DEMO_BYPASS_AUTH: process.env.DEMO_BYPASS_AUTH ?? "true",
+      DEMO_BYPASS_AUTH: process.env.DEMO_BYPASS_AUTH ?? "false",
     });
   }
   return globalForRuntime.__ledgeriqRuntime;
+}
+
+function isSecureCookieRequest(req: NextRequest): boolean {
+  return process.env.NODE_ENV === "production" || req.nextUrl.protocol === "https:";
+}
+
+function getClientFingerprint(req: NextRequest): string {
+  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const ua = req.headers.get("user-agent")?.slice(0, 80) ?? "";
+  return `${fwd}|${ua}` || "local-client";
+}
+
+function resolveRequestUser(
+  req: NextRequest,
+  rt: ApiRuntimeBundle,
+): AuthenticatedUser | null {
+  const cookieHeader = req.headers.get("cookie");
+  const sessionUser = rt.authService.getSessionFromCookieHeader(cookieHeader);
+  if (sessionUser) return sessionUser;
+  if (rt.config.DEMO_BYPASS_AUTH) {
+    return {
+      id: "reviewer-mode-local",
+      email: "reviewer@ledgeriq.local",
+      displayName: "Institutional Reviewer",
+      role: "REVIEWER",
+    };
+  }
+  return null;
 }
 
 function serializeIncomeStatement(job: FullResearchJobState) {
@@ -100,8 +134,10 @@ function serializeTokenSupply(job: FullResearchJobState) {
 async function dispatch(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const rt = getRuntime();
-  const { config, storageMode, authMode, registry, providerManager, telegraphClient, guardrails, orchestrator, audit, analyst } = rt;
+  const { config, storageMode, authMode, registry, providerManager, telegraphClient, guardrails, orchestrator, audit, analyst, authService } = rt;
   const route = path.join("/");
+  const cookieHeader = req.headers.get("cookie");
+  const secureCookie = isSecureCookieRequest(req);
 
   try {
     // 1. Health, Auth & Settings
@@ -131,6 +167,11 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
           maxTelegraphCallsPerJob: guardrails.maxTelegraphCallsPerJob,
           rolling24hSpentUsd: rollingSpent.toFixed(6),
         },
+        userQuotas: {
+          windowHours: 24,
+          dailyResearchLimit: authService.dailyResearchLimit,
+          dailyAskLimit: authService.dailyAskLimit,
+        },
         aiAnalyst: {
           geminiConfigured: analyst.isGeminiConfigured,
           model: analyst.activeModel,
@@ -139,19 +180,81 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
     }
 
     if (req.method === "GET" && route === "auth/me") {
-      if (config.DEMO_BYPASS_AUTH) {
+      const user = resolveRequestUser(req, rt);
+      if (!user) {
         return NextResponse.json({
-          authenticated: true,
-          reviewerBypass: true,
-          user: {
-            id: "reviewer-mode-local",
-            email: "reviewer@ledgeriq.local",
-            displayName: "Institutional Reviewer",
-            role: "REVIEWER",
+          authenticated: false,
+          reviewerBypass: false,
+          user: null,
+          quota: {
+            windowHours: 24,
+            research: { used: 0, limit: authService.dailyResearchLimit, remaining: authService.dailyResearchLimit, resetAt: null },
+            ask: { used: 0, limit: authService.dailyAskLimit, remaining: authService.dailyAskLimit, resetAt: null },
           },
         });
       }
-      return NextResponse.json({ authenticated: false, reviewerBypass: false, user: null });
+      const quota = await authService.getQuotaStatus(user.id, cookieHeader);
+      return NextResponse.json({
+        authenticated: true,
+        reviewerBypass: config.DEMO_BYPASS_AUTH && !authService.getSessionFromCookieHeader(cookieHeader),
+        user,
+        quota,
+      });
+    }
+
+    if (req.method === "POST" && route === "auth/register") {
+      const body = (await req.json().catch(() => ({}))) as {
+        email?: string;
+        password?: string;
+        displayName?: string;
+      };
+      const { user, sessionToken } = await authService.register({
+        email: body.email ?? "",
+        password: body.password ?? "",
+        displayName: body.displayName,
+      });
+      const quota = await authService.getQuotaStatus(user.id, cookieHeader);
+      const res = NextResponse.json({ authenticated: true, reviewerBypass: false, user, quota }, { status: 201 });
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(SESSION_COOKIE_NAME, sessionToken, { maxAgeSeconds: 7 * 24 * 60 * 60, secure: secureCookie }),
+      );
+      return res;
+    }
+
+    if (req.method === "POST" && route === "auth/login") {
+      const body = (await req.json().catch(() => ({}))) as { email?: string; password?: string };
+      const { user, sessionToken } = await authService.login({
+        email: body.email ?? "",
+        password: body.password ?? "",
+      });
+      const quota = await authService.getQuotaStatus(user.id, cookieHeader);
+      const res = NextResponse.json({ authenticated: true, reviewerBypass: false, user, quota });
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(SESSION_COOKIE_NAME, sessionToken, { maxAgeSeconds: 7 * 24 * 60 * 60, secure: secureCookie }),
+      );
+      return res;
+    }
+
+    if (req.method === "POST" && route === "auth/guest") {
+      const { user, sessionToken } = authService.createGuestReviewerSession(getClientFingerprint(req));
+      const quota = await authService.getQuotaStatus(user.id, cookieHeader);
+      const res = NextResponse.json({ authenticated: true, reviewerBypass: false, user, quota });
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(SESSION_COOKIE_NAME, sessionToken, { maxAgeSeconds: 7 * 24 * 60 * 60, secure: secureCookie }),
+      );
+      return res;
+    }
+
+    if (req.method === "POST" && route === "auth/logout") {
+      const res = NextResponse.json({ authenticated: false, user: null });
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(SESSION_COOKIE_NAME, "", { maxAgeSeconds: 0, secure: secureCookie }),
+      );
+      return res;
     }
 
     if (req.method === "GET" && route === "settings") {
@@ -165,6 +268,8 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
         maxJobBudgetUsd: guardrails.maxJobBudgetUsd.toFixed(2),
         maxDailyBudgetUsd: guardrails.maxDailyBudgetUsd.toFixed(2),
         maxTelegraphCallsPerJob: guardrails.maxTelegraphCallsPerJob,
+        userDailyResearchLimit: authService.dailyResearchLimit,
+        userDailyAskLimit: authService.dailyAskLimit,
         dryRunDefault: config.TELEGRAPH_DRY_RUN,
         mainnetRpcConfigured: Boolean(config.MAINNET_RPC_URL),
         llmProvider: config.LLM_PROVIDER,
@@ -211,20 +316,29 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
       });
     }
 
-    // 4. Research Jobs — returns full self-contained bundle in serverless mode to eliminate multi-instance 404s
+    // 4. Research Jobs — requires authenticated user & enforces per-user 24-hour quota BEFORE paid Telegraph calls
     if (req.method === "POST" && route === "research-jobs") {
+      const user = resolveRequestUser(req, rt);
+      if (!user) {
+        return NextResponse.json(
+          { error: "Please sign in to launch an evidence-backed research audit.", code: "AUTH_REQUIRED" },
+          { status: 401 },
+        );
+      }
       const body = await req.json().catch(() => ({}));
       const parsed = CreateResearchJobRequestSchema.safeParse(body);
       if (!parsed.success) {
         return NextResponse.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
       }
+      const { quota, quotaCookieToken } = await authService.consumeQuota(user, "research", cookieHeader);
       try {
         const isServerless = process.env.VERCEL === "1" || process.env.SERVERLESS_SYNC_JOBS === "true";
         if (isServerless) {
           const job = await orchestrator.runJobToCompletion(parsed.data);
-          return NextResponse.json(
+          const res = NextResponse.json(
             {
               job: serializeJobSummary(job),
+              quota,
               bundle: {
                 incomeStatement: serializeIncomeStatement(job),
                 evidence: { jobId: job.id, count: job.evidence.length, evidence: job.evidence, gaps: job.gaps },
@@ -237,9 +351,19 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
             },
             { status: 201 },
           );
+          res.headers.append(
+            "Set-Cookie",
+            formatSetCookie(QUOTA_COOKIE_NAME, quotaCookieToken, { maxAgeSeconds: 24 * 60 * 60, secure: secureCookie }),
+          );
+          return res;
         }
         const job = orchestrator.enqueueJob(parsed.data);
-        return NextResponse.json({ job: serializeJobSummary(job) }, { status: 202 });
+        const res = NextResponse.json({ job: serializeJobSummary(job), quota }, { status: 202 });
+        res.headers.append(
+          "Set-Cookie",
+          formatSetCookie(QUOTA_COOKIE_NAME, quotaCookieToken, { maxAgeSeconds: 24 * 60 * 60, secure: secureCookie }),
+        );
+        return res;
       } catch (err) {
         const status = err instanceof AddressValidationError ? 400 : 404;
         return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status });
@@ -415,6 +539,13 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
     }
 
     if (req.method === "POST" && route === "ask") {
+      const user = resolveRequestUser(req, rt);
+      if (!user) {
+        return NextResponse.json(
+          { error: "Please sign in to query the LedgerIQ Financial Analyst.", code: "AUTH_REQUIRED" },
+          { status: 401 },
+        );
+      }
       const body = (await req.json().catch(() => ({}))) as { question?: unknown };
       const question = typeof body.question === "string" ? body.question.trim() : "";
       if (question.length < 2 || question.length > 500) {
@@ -423,8 +554,14 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
           { status: 400 },
         );
       }
+      const { quota, quotaCookieToken } = await authService.consumeQuota(user, "ask", cookieHeader);
       const result = await analyst.ask(question);
-      return NextResponse.json(result);
+      const res = NextResponse.json({ ...result, quota });
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(QUOTA_COOKIE_NAME, quotaCookieToken, { maxAgeSeconds: 24 * 60 * 60, secure: secureCookie }),
+      );
+      return res;
     }
 
     if (req.method === "GET" && route === "audit-logs") {
@@ -434,6 +571,15 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
 
     return NextResponse.json({ error: `Not found: /api/v1/${route}` }, { status: 404 });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.statusCode });
+    }
+    if (err instanceof DailyQuotaExceededError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code, kind: err.kind, quota: err.quota },
+        { status: err.statusCode },
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : String(err) },
       { status: 500 },

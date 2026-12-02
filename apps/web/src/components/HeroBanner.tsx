@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Typography } from "antd";
 import { ArrowDown, ArrowUp, ArrowUpRight, Sparkles, X } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
@@ -35,6 +35,7 @@ export function HeroBanner({
   onExploreOverview,
   onRunSuggestedAudit,
 }: HeroBannerProps) {
+  const queryClient = useQueryClient();
   const [question, setQuestion] = useState("");
   const [response, setResponse] = useState<AnalystResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -44,9 +45,11 @@ export function HeroBanner({
     onSuccess: (data) => {
       setErrorMsg(null);
       setResponse(data);
+      void queryClient.invalidateQueries({ queryKey: ["auth-me"] });
     },
     onError: (err: unknown) => {
       setErrorMsg(err instanceof Error ? err.message : "Failed to query LedgerIQ analyst.");
+      void queryClient.invalidateQueries({ queryKey: ["auth-me"] });
     },
   });
 

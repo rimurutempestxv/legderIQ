@@ -28,6 +28,7 @@ import {
 } from "./modules/payment-controller/service.js";
 import { ResearchOrchestrator, type FullResearchJobState } from "./modules/orchestrator/service.js";
 import { LedgerIqAnalystService } from "./modules/ai-analyst/service.js";
+import { AuthQuotaService } from "./modules/auth/service.js";
 import {
   isRealDatabaseUrl,
   PrismaResearchPersistence,
@@ -100,6 +101,7 @@ export interface ApiRuntimeBundle {
   guardrails: SpendGuardrailConfig;
   orchestrator: ResearchOrchestrator;
   analyst: LedgerIqAnalystService;
+  authService: AuthQuotaService;
 }
 
 export function createApiRuntime(
@@ -123,12 +125,13 @@ export function createApiRuntime(
   let primaryAudit: AuditLogger | undefined;
   let persistence: ResearchPersistenceStore | undefined;
   let ledgerStore: InMemoryPaymentLedgerStore | PrismaPaymentLedgerStore = new InMemoryPaymentLedgerStore();
+  let prismaDb: ReturnType<typeof getPrismaClient> | undefined;
 
   if (usePostgres) {
-    const db = getPrismaClient();
-    primaryAudit = new PrismaAuditLogger(db);
-    persistence = new PrismaResearchPersistence(db);
-    ledgerStore = new PrismaPaymentLedgerStore(db);
+    prismaDb = getPrismaClient();
+    primaryAudit = new PrismaAuditLogger(prismaDb);
+    persistence = new PrismaResearchPersistence(prismaDb);
+    ledgerStore = new PrismaPaymentLedgerStore(prismaDb);
   } else {
     primaryAudit = new InMemoryAuditLogger();
   }
@@ -196,6 +199,13 @@ export function createApiRuntime(
     model: config.LLM_MODEL,
   });
 
+  const authService = new AuthQuotaService({
+    secret: `${config.JWT_SECRET}:${config.TELEGRAPH_API_KEY ?? ""}`,
+    dailyResearchLimit: config.USER_DAILY_RESEARCH_LIMIT,
+    dailyAskLimit: config.USER_DAILY_ASK_LIMIT,
+    db: prismaDb,
+  });
+
   return {
     config,
     storageMode: persistence ? "postgresql_prisma" : "memory_ephemeral",
@@ -207,5 +217,6 @@ export function createApiRuntime(
     guardrails,
     orchestrator,
     analyst,
+    authService,
   };
 }

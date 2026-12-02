@@ -17,3 +17,16 @@ export {
   isRealDatabaseUrl,
   type ResearchPersistenceStore,
 } from "./modules/persistence/prisma-store.js";
+export {
+  AuthQuotaService,
+  AuthError,
+  DailyQuotaExceededError,
+  SESSION_COOKIE_NAME,
+  QUOTA_COOKIE_NAME,
+  QUOTA_WINDOW_MS,
+  formatSetCookie,
+  parseCookieHeader,
+  type AuthenticatedUser,
+  type UserQuotaSnapshot,
+  type QuotaActionKind,
+} from "./modules/auth/service.js";

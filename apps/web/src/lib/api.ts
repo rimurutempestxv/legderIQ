@@ -331,6 +331,7 @@ export interface ReportResponse {
 async function fetchApi<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    credentials: "include",
     headers: {
       Accept: "application/json",
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
@@ -345,8 +346,36 @@ async function fetchApi<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export interface QuotaBucketDto {
+  used: number;
+  limit: number;
+  remaining: number;
+  resetAt: string | null;
+}
+
+export interface UserQuotaSnapshotDto {
+  windowHours: 24;
+  research: QuotaBucketDto;
+  ask: QuotaBucketDto;
+}
+
+export interface AuthUserDto {
+  id: string;
+  email: string;
+  displayName: string;
+  role: "ANALYST" | "ADMIN" | "REVIEWER" | string;
+}
+
+export interface AuthMeResponse {
+  authenticated: boolean;
+  reviewerBypass: boolean;
+  user: AuthUserDto | null;
+  quota?: UserQuotaSnapshotDto;
+}
+
 export interface CreateJobResponse {
   job: ResearchJobSummary;
+  quota?: UserQuotaSnapshotDto;
   bundle?: {
     incomeStatement: IncomeStatementResponse;
     evidence: { jobId: string; count: number; evidence: EvidenceRecordDto[]; gaps: JobGapDto[] };
@@ -396,10 +425,25 @@ export const apiClient = {
       body: JSON.stringify({ question }),
     }),
   getHealth: () => fetchApi<HealthResponse>("/api/v1/health"),
-  getAuthMe: () =>
-    fetchApi<{ authenticated: boolean; reviewerBypass: boolean; user: { displayName: string; email: string; role: string } | null }>(
-      "/api/v1/auth/me",
-    ),
+  getAuthMe: () => fetchApi<AuthMeResponse>("/api/v1/auth/me"),
+  login: (body: { email: string; password: string }) =>
+    fetchApi<AuthMeResponse>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  register: (body: { email: string; password: string; displayName?: string }) =>
+    fetchApi<AuthMeResponse>("/api/v1/auth/register", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  loginGuest: () =>
+    fetchApi<AuthMeResponse>("/api/v1/auth/guest", {
+      method: "POST",
+    }),
+  logout: () =>
+    fetchApi<{ authenticated: boolean; user: null }>("/api/v1/auth/logout", {
+      method: "POST",
+    }),
   getSettings: () => fetchApi<Record<string, unknown>>("/api/v1/settings"),
   getProtocols: (q?: string) =>
     fetchApi<{ count: number; protocols: ProtocolItem[] }>(

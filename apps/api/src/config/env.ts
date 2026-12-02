@@ -15,9 +15,11 @@ export const EnvConfigSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   API_HOST: z.string().default("0.0.0.0"),
 
-  // Reviewer frictionless mode (enabled by default for evaluation)
+  // Reviewer frictionless mode & per-user 24-hour request quotas
   DEMO_BYPASS_AUTH: BoolFromEnv.default(true),
   JWT_SECRET: z.string().min(16).default("dev-only-change-before-production"),
+  USER_DAILY_RESEARCH_LIMIT: z.coerce.number().int().min(1).max(100).default(3),
+  USER_DAILY_ASK_LIMIT: z.coerce.number().int().min(1).max(500).default(15),
 
   // PostgreSQL
   DATABASE_URL: z.string().min(1),

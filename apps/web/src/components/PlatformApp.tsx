@@ -42,6 +42,7 @@ import {
   FileText,
   House,
   Layers,
+  LogOut,
   Menu,
   Moon,
   Play,
@@ -70,6 +71,7 @@ import { WorkspaceTabs } from "./WorkspaceTabs";
 import { useLedgerTheme } from "./Providers";
 import { HeroBanner } from "./HeroBanner";
 import { SiteFooter } from "./SiteFooter";
+import { LoginStage } from "./LoginStage";
 import ResearchLauncher, {
   type LaunchPayload,
   type LauncherMode,
@@ -180,11 +182,22 @@ export function PlatformApp() {
       setActiveJobId(jobId);
       setSection("workspace");
       setCmdOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ["auth-me"] });
     },
     onError: (err: unknown) => {
       setCustomError(err instanceof Error ? err.message : String(err));
+      void queryClient.invalidateQueries({ queryKey: ["auth-me"] });
     },
   });
+
+  const handleLogout = async () => {
+    try {
+      await apiClient.logout();
+    } finally {
+      queryClient.setQueryData(["auth-me"], { authenticated: false, reviewerBypass: false, user: null });
+      void queryClient.invalidateQueries({ queryKey: ["auth-me"] });
+    }
+  };
 
   const launchGoldenProtocol = (slug: string, overrideWindowDays?: 7 | 30 | 90) => {
     setCustomError(null);
@@ -400,6 +413,14 @@ export function PlatformApp() {
           {health?.spendGuardrails.maxDailyBudgetUsd ?? "5.00"}
         </strong>
       </div>
+      {authQuery.data?.quota && (
+        <div className="liq-mono" style={{ fontSize: 10.5, display: "flex", justifyContent: "space-between", gap: 6, whiteSpace: "nowrap" }}>
+          <span style={{ opacity: 0.65 }}>24H Quota</span>
+          <strong style={{ color: authQuery.data.quota.research.remaining === 0 ? "#dc2626" : "var(--green)" }}>
+            {authQuery.data.quota.research.remaining}/{authQuery.data.quota.research.limit} audits
+          </strong>
+        </div>
+      )}
     </div>
   );
 
@@ -525,6 +546,30 @@ export function PlatformApp() {
       `${c.title} ${c.subtitle} ${c.tag}`.toLowerCase().includes(cmdSearch.trim().toLowerCase()),
   );
 
+  if (!authQuery.isLoading && authQuery.data && !authQuery.data.authenticated) {
+    const hWithQuota = health as
+      | (typeof health & { userQuotas?: { dailyResearchLimit?: number; dailyAskLimit?: number } })
+      | undefined;
+    return (
+      <LoginStage
+        dailyResearchLimit={hWithQuota?.userQuotas?.dailyResearchLimit ?? 3}
+        dailyAskLimit={hWithQuota?.userQuotas?.dailyAskLimit ?? 15}
+        onAuthenticated={(authRes) => {
+          queryClient.setQueryData(["auth-me"], authRes);
+          void queryClient.invalidateQueries({ queryKey: ["auth-me"] });
+        }}
+      />
+    );
+  }
+
+  const userInitials = (authQuery.data?.user?.displayName ?? "LQ")
+    .split(/\s+/)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("")
+    .slice(0, 2) || "LQ";
+
+  const userQuota = authQuery.data?.quota;
+
   return (
     <DarkGradientBg variant={mode}>
       <Layout
@@ -559,8 +604,8 @@ export function PlatformApp() {
             account={{
               id: "reviewer-profile",
               name: authQuery.data?.user?.displayName ?? "Institutional Reviewer",
-              detail: authQuery.data?.reviewerBypass ? "Reviewer Mode • Active" : "LedgerIQ Workspace",
-              initials: "LQ",
+              detail: authQuery.data?.user?.email ?? "LedgerIQ Workspace",
+              initials: userInitials,
               avatarUrl: "/avatars/reviewer-default.jpg",
               href: "#settings",
             }}
@@ -724,6 +769,24 @@ export function PlatformApp() {
               </Tooltip>
             )}
 
+            {userQuota && screens.md && (
+              <Tooltip
+                title={
+                  userQuota.research.resetAt
+                    ? `Rolling 24h allowance · Audits: ${userQuota.research.remaining}/${userQuota.research.limit} left · Asks: ${userQuota.ask.remaining}/${userQuota.ask.limit} left · Next reset: ${new Date(userQuota.research.resetAt).toLocaleString()}`
+                    : `Rolling 24h allowance · Audits: ${userQuota.research.remaining}/${userQuota.research.limit} left · Asks: ${userQuota.ask.remaining}/${userQuota.ask.limit} left`
+                }
+              >
+                <Tag
+                  className="liq-mono"
+                  color={userQuota.research.remaining === 0 ? "error" : "success"}
+                  style={{ marginInlineEnd: 0, fontSize: 11, padding: "2px 8px", borderRadius: 999 }}
+                >
+                  {userQuota.research.remaining}/{userQuota.research.limit} audits · 24h
+                </Tag>
+              </Tooltip>
+            )}
+
             <Tooltip title={`Switch to ${mode === "light" ? "Dark Terminal" : "Light Editorial"} mode`}>
               <IconButton
                 variant="outline"
@@ -734,6 +797,19 @@ export function PlatformApp() {
                 {mode === "light" ? <Moon /> : <Sun />}
               </IconButton>
             </Tooltip>
+
+            {authQuery.data?.authenticated && !authQuery.data?.reviewerBypass && (
+              <Tooltip title={`Sign out (${authQuery.data.user?.email ?? ""})`}>
+                <IconButton
+                  variant="outline"
+                  size="icon"
+                  aria-label="Sign out"
+                  onClick={() => void handleLogout()}
+                >
+                  <LogOut />
+                </IconButton>
+              </Tooltip>
+            )}
 
             <Button
               variant="default"
