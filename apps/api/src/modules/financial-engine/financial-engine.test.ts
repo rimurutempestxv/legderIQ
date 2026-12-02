@@ -79,6 +79,14 @@ describe("Phase 4 — Financial Calculation Engine, Supply Scaling, Normalizatio
     expect(byKey.get("protocol_take_rate_pct")?.value).toBeNull();
     expect(byKey.get("protocol_take_rate_pct")?.verificationStatus).toBe("UNAVAILABLE");
 
+    // Annualized fees still computed from 30D gross fees, while revenue run-rate & P/S & FDV/Rev MUST stay UNAVAILABLE
+    expect(byKey.get("annualized_fee_run_rate")?.value?.toFixed(2)).toBe("36500000.00");
+    expect(byKey.get("annualized_revenue_run_rate")?.value).toBeNull();
+    expect(byKey.get("annualized_revenue_run_rate")?.verificationStatus).toBe("UNAVAILABLE");
+    expect(byKey.get("price_to_fees_ratio")?.value).toBeNull();
+    expect(byKey.get("price_to_sales_ratio")?.value).toBeNull();
+    expect(byKey.get("fdv_to_revenue_ratio")?.value).toBeNull();
+
     // Active paying addresses MUST stay UNAVAILABLE even when token_holder_count is present!
     expect(byKey.get("active_paying_addresses")?.value).toBeNull();
     expect(byKey.get("active_paying_addresses")?.verificationStatus).toBe("UNAVAILABLE");
@@ -204,12 +212,30 @@ describe("Phase 4 — Financial Calculation Engine, Supply Scaling, Normalizatio
         verificationStatus: "VERIFIED",
         dataSource: "Mainnet Log Index",
       },
+      marketValuation: {
+        marketCapUsd: new Decimal("3000000000"),
+        fdvUsd: new Decimal("4426402093.95"), // Stale CoinGecko FDV — engine must prefer authoritative 1B * $5 = $5B
+        priceUsd: new Decimal("5.00"),
+        sourceName: "CoinGecko Markets API",
+      },
     });
 
     const byKey = new Map(stmt.metrics.map((m) => [m.metricKey, m]));
     expect(byKey.get("protocol_take_rate_pct")?.value?.toFixed(2)).toBe("15.00");
     expect(byKey.get("revenue_growth_30d_pct")?.value?.toFixed(2)).toBe("50.00");
     expect(byKey.get("revenue_per_paying_address")?.value?.toFixed(2)).toBe("30.00"); // 450,000 / 15,000
+    // Valuation multiples:
+    // Ann. Fees = 3,000,000 * 365 / 30 = 36,500,000
+    // Ann. Rev  = 450,000 * 365 / 30   = 5,475,000
+    // P/F       = 3,000,000,000 / 36,500,000 = 82.19178...
+    // P/S       = 3,000,000,000 / 5,475,000  = 547.94520...
+    // FDV/Rev   = (1,000,000,000 * 5.00) / 5,475,000 = 913.24200...
+    expect(byKey.get("annualized_fee_run_rate")?.value?.toFixed(2)).toBe("36500000.00");
+    expect(byKey.get("annualized_revenue_run_rate")?.value?.toFixed(2)).toBe("5475000.00");
+    expect(byKey.get("price_to_fees_ratio")?.value?.toFixed(2)).toBe("82.19");
+    expect(byKey.get("price_to_sales_ratio")?.value?.toFixed(2)).toBe("547.95");
+    expect(byKey.get("fdv_to_revenue_ratio")?.value?.toFixed(2)).toBe("913.24");
+    expect(byKey.get("fdv_to_revenue_ratio")?.rawInputs.fdv_basis).toBe("authoritative_onchain_supply_x_spot");
     expect(byKey.get("evidence_confidence_score")?.value?.gt(70)).toBe(true);
     expect(stmt.series.daily.length).toBe(60);
     expect(stmt.series.monthly.length).toBeGreaterThanOrEqual(2);

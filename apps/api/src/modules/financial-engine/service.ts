@@ -68,6 +68,12 @@ export interface TokenIncomeStatementInput {
     source: "Telegraph:CRYPTO_PRICE_USD" | "CoinGecko Markets API";
     verificationStatus: "VERIFIED" | "REPORTED";
   } | null;
+  marketValuation?: {
+    marketCapUsd: Decimal | null;
+    fdvUsd: Decimal | null;
+    priceUsd: Decimal | null;
+    sourceName: string;
+  } | null;
   evidenceFreshnessRatio?: Decimal; // 0..1 deterministic ratio of non-stale observations
   independentCorroboratedMetricRatio?: Decimal; // 0..1 deterministic ratio of >=2-operator corroborated metrics
 }
@@ -587,6 +593,173 @@ export function computeTokenIncomeStatement(input: TokenIncomeStatementInput): T
       wash_volume_pct: input.washActivity.washVolumePct?.toFixed(6) ?? null,
       verdict: input.washActivity.verdict,
       risk_indicator_level: input.washActivity.riskIndicatorLevel,
+    },
+  });
+
+  // --- 7b. Deterministic Annualized Run-Rates & Valuation Multiples ---
+  const annualizer = new Decimal(365).div(30);
+  const annFeeSpec = METRIC_ACCOUNTING_SPECS.annualized_fee_run_rate!;
+  const annualizedFees = gross30d && gross30d.gt(0) ? gross30d.mul(annualizer) : null;
+
+  metrics.push({
+    metricKey: "annualized_fee_run_rate",
+    metricLabel: annFeeSpec.label,
+    value: annualizedFees,
+    unit: annFeeSpec.unit,
+    currency: annFeeSpec.currency,
+    windowType: "MONTHLY_30D",
+    windowStart: gross30dWindow?.start ?? null,
+    windowEnd: gross30dWindow?.end ?? null,
+    verificationStatus: annualizedFees ? "ESTIMATED" : "UNAVAILABLE",
+    sourceClassification: annualizedFees ? "DERIVED" : "UNAVAILABLE",
+    definition: annFeeSpec.definition,
+    formula: annFeeSpec.formula,
+    assumptions: "Linear 365/30 annualization of trailing 30D UTC gross protocol fees.",
+    limitations: annualizedFees
+      ? annFeeSpec.accountingNotes
+      : "Unavailable because trailing 30D gross protocol fees are unavailable or zero.",
+    rawInputs: {
+      gross_protocol_fees_30d: gross30d?.toFixed(6) ?? null,
+      annualization_factor: "365/30",
+    },
+  });
+
+  const annRevSpec = METRIC_ACCOUNTING_SPECS.annualized_revenue_run_rate!;
+  const annualizedRevenue = net30d && net30d.gt(0) ? net30d.mul(annualizer) : null;
+
+  metrics.push({
+    metricKey: "annualized_revenue_run_rate",
+    metricLabel: annRevSpec.label,
+    value: annualizedRevenue,
+    unit: annRevSpec.unit,
+    currency: annRevSpec.currency,
+    windowType: "MONTHLY_30D",
+    windowStart: net30dWindow?.start ?? null,
+    windowEnd: net30dWindow?.end ?? null,
+    verificationStatus: annualizedRevenue ? "ESTIMATED" : "UNAVAILABLE",
+    sourceClassification: annualizedRevenue ? "DERIVED" : "UNAVAILABLE",
+    definition: annRevSpec.definition,
+    formula: annRevSpec.formula,
+    assumptions: "Linear 365/30 annualization of trailing 30D UTC net protocol revenue.",
+    limitations: annualizedRevenue
+      ? annRevSpec.accountingNotes
+      : "Unavailable because trailing 30D net protocol revenue is unavailable or zero.",
+    rawInputs: {
+      net_protocol_revenue_30d: net30d?.toFixed(6) ?? null,
+      annualization_factor: "365/30",
+    },
+  });
+
+  const spotPrice = input.spotPriceUsd?.value ?? input.marketValuation?.priceUsd ?? null;
+  const resolvedMarketCap =
+    input.marketValuation?.marketCapUsd && input.marketValuation.marketCapUsd.gt(0)
+      ? input.marketValuation.marketCapUsd
+      : spotPrice && input.supply.circulatingSupply && spotPrice.gt(0) && input.supply.circulatingSupply.gt(0)
+        ? spotPrice.mul(input.supply.circulatingSupply)
+        : null;
+
+  const hasAuthoritativeFdv = Boolean(
+    spotPrice && spotPrice.gt(0) && input.supply.authoritativeTotalSupply && input.supply.authoritativeTotalSupply.gt(0),
+  );
+  const resolvedFdv = hasAuthoritativeFdv
+    ? spotPrice!.mul(input.supply.authoritativeTotalSupply!)
+    : input.marketValuation?.fdvUsd && input.marketValuation.fdvUsd.gt(0)
+      ? input.marketValuation.fdvUsd
+      : null;
+
+  const pfSpec = METRIC_ACCOUNTING_SPECS.price_to_fees_ratio!;
+  const pfRatio =
+    resolvedMarketCap && annualizedFees && annualizedFees.gt(0)
+      ? resolvedMarketCap.div(annualizedFees)
+      : null;
+
+  metrics.push({
+    metricKey: "price_to_fees_ratio",
+    metricLabel: pfSpec.label,
+    value: pfRatio,
+    unit: pfSpec.unit,
+    currency: null,
+    windowType: "MONTHLY_30D",
+    windowStart: gross30dWindow?.start ?? null,
+    windowEnd: gross30dWindow?.end ?? null,
+    verificationStatus: pfRatio ? "ESTIMATED" : "UNAVAILABLE",
+    sourceClassification: pfRatio ? "DERIVED" : "UNAVAILABLE",
+    definition: pfSpec.definition,
+    formula: pfSpec.formula,
+    assumptions: pfRatio
+      ? "Uses circulating market cap (CoinGecko) divided by trailing-30D annualized gross protocol fees."
+      : null,
+    limitations: pfRatio
+      ? pfSpec.accountingNotes
+      : "Unavailable because circulating market cap or annualized fee run-rate is missing/zero.",
+    rawInputs: {
+      market_cap_usd: resolvedMarketCap?.toFixed(2) ?? null,
+      annualized_fee_run_rate: annualizedFees?.toFixed(2) ?? null,
+    },
+  });
+
+  const psSpec = METRIC_ACCOUNTING_SPECS.price_to_sales_ratio!;
+  const psRatio =
+    resolvedMarketCap && annualizedRevenue && annualizedRevenue.gt(0)
+      ? resolvedMarketCap.div(annualizedRevenue)
+      : null;
+
+  metrics.push({
+    metricKey: "price_to_sales_ratio",
+    metricLabel: psSpec.label,
+    value: psRatio,
+    unit: psSpec.unit,
+    currency: null,
+    windowType: "MONTHLY_30D",
+    windowStart: net30dWindow?.start ?? null,
+    windowEnd: net30dWindow?.end ?? null,
+    verificationStatus: psRatio ? "ESTIMATED" : "UNAVAILABLE",
+    sourceClassification: psRatio ? "DERIVED" : "UNAVAILABLE",
+    definition: psSpec.definition,
+    formula: psSpec.formula,
+    assumptions: psRatio
+      ? "Uses circulating market cap (CoinGecko) divided by trailing-30D annualized net protocol revenue."
+      : null,
+    limitations: psRatio
+      ? psSpec.accountingNotes
+      : "Unavailable because circulating market cap or annualized net protocol revenue is missing/zero.",
+    rawInputs: {
+      market_cap_usd: resolvedMarketCap?.toFixed(2) ?? null,
+      annualized_revenue_run_rate: annualizedRevenue?.toFixed(2) ?? null,
+    },
+  });
+
+  const fdvRevSpec = METRIC_ACCOUNTING_SPECS.fdv_to_revenue_ratio!;
+  const fdvToRevenue =
+    resolvedFdv && annualizedRevenue && annualizedRevenue.gt(0)
+      ? resolvedFdv.div(annualizedRevenue)
+      : null;
+
+  metrics.push({
+    metricKey: "fdv_to_revenue_ratio",
+    metricLabel: fdvRevSpec.label,
+    value: fdvToRevenue,
+    unit: fdvRevSpec.unit,
+    currency: null,
+    windowType: "MONTHLY_30D",
+    windowStart: net30dWindow?.start ?? null,
+    windowEnd: net30dWindow?.end ?? null,
+    verificationStatus: fdvToRevenue ? "ESTIMATED" : "UNAVAILABLE",
+    sourceClassification: fdvToRevenue ? "DERIVED" : "UNAVAILABLE",
+    definition: fdvRevSpec.definition,
+    formula: fdvRevSpec.formula,
+    assumptions: fdvToRevenue
+      ? hasAuthoritativeFdv
+        ? `FDV derived from authoritative ${input.supply.authoritativeSource} total supply × spot price ($${spotPrice!.toFixed(4)}).`
+        : "FDV sourced from CoinGecko Markets API."
+      : null,
+    limitations: fdvToRevenue
+      ? fdvRevSpec.accountingNotes
+      : "Unavailable because FDV or annualized net protocol revenue is missing/zero.",
+    rawInputs: {
+      fdv_usd: resolvedFdv?.toFixed(2) ?? null,
+      fdv_basis: hasAuthoritativeFdv ? "authoritative_onchain_supply_x_spot" : "coingecko_reported_fdv",
+      annualized_revenue_run_rate: annualizedRevenue?.toFixed(2) ?? null,
     },
   });
 

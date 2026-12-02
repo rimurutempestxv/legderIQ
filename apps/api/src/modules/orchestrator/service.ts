@@ -834,11 +834,19 @@ export class ResearchOrchestrator {
       const activeWashMiners = washBoard.miners
         .filter((m) => m.activation_status === "active")
         .map((m) => m.miner_slug);
-      const nonTxlensWash = activeWashMiners.filter((slug) => slug.toLowerCase() !== "txlens");
+      // Prefer dedicated wash-trading miners (wash-dex-search, wash-dex-boost, wash-gecko-trend)
+      // over generic oracles, with txlens / a1-preflight as fallback to avoid single-miner queuing.
+      const dedicatedWash = activeWashMiners.filter((slug) => /^wash-/i.test(slug));
+      const fallbackWash = activeWashMiners.filter(
+        (slug) => !/^wash-/i.test(slug) && !/^chainsight-/i.test(slug),
+      );
+      const washPool = [...dedicatedWash, ...fallbackWash, ...activeWashMiners.filter((s) => /^chainsight-/i.test(s))];
       const washCandidates: Array<string | undefined> =
-        nonTxlensWash.length > 0
-          ? [nonTxlensWash[0], activeWashMiners.find((s) => s !== nonTxlensWash[0]) ?? undefined]
-          : [undefined];
+        washPool.length >= 2
+          ? [washPool[0], washPool[1]]
+          : washPool.length === 1
+            ? [washPool[0], undefined]
+            : [undefined];
 
       const plannedCalls: PlannedTelegraphCall[] = [
         {
@@ -1314,6 +1322,21 @@ export class ResearchOrchestrator {
         washActivity: job.washActivity,
         payingAddresses: null,
         telegraphTokenHolderCount: telegraphHolders,
+        spotPriceUsd: job.coingecko?.priceUsd
+          ? {
+              value: job.coingecko.priceUsd,
+              source: "CoinGecko Markets API",
+              verificationStatus: "REPORTED",
+            }
+          : null,
+        marketValuation: job.coingecko
+          ? {
+              marketCapUsd: job.coingecko.marketCapUsd,
+              fdvUsd: job.coingecko.fdvUsd,
+              priceUsd: job.coingecko.priceUsd,
+              sourceName: job.coingecko.sourceName,
+            }
+          : null,
       });
 
       const finalStatus: JobStatus = job.gaps.length > 0 ? "COMPLETED_WITH_GAPS" : "COMPLETED";

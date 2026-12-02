@@ -433,14 +433,82 @@ export const apiClient = {
     });
     if (!res.ok) throw new Error(`PDF export failed (${res.status})`);
     const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${report.protocolOverview.slug || "protocol"}-ledgeriq-report.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    triggerFileDownload(blob, `${report.protocolOverview.slug || "protocol"}-ledgeriq-report.pdf`);
+  },
+  downloadIncomeStatementCsv: (statement: IncomeStatementResponse, protocolSlug = "protocol") => {
+    const headers = [
+      "metricKey",
+      "metricLabel",
+      "value",
+      "formattedValue",
+      "unit",
+      "currency",
+      "verificationStatus",
+      "sourceClassification",
+      "windowType",
+      "formula",
+      "assumptions",
+      "limitations",
+    ];
+    const rows = (statement.metrics ?? []).map((m) => [
+      m.metricKey,
+      m.metricLabel,
+      m.value ?? "",
+      formatFinancialValue(m.value, m.unit),
+      m.unit,
+      m.currency ?? "",
+      m.verificationStatus,
+      m.sourceClassification,
+      m.windowType,
+      m.formula,
+      m.assumptions ?? "",
+      m.limitations ?? "",
+    ]);
+    const csv = buildCsvContent(headers, rows);
+    const slug = sanitizeFilenamePart(protocolSlug);
+    triggerFileDownload(new Blob([csv], { type: "text/csv;charset=utf-8;" }), `${slug}-ledgeriq-income-statement.csv`);
+  },
+  downloadEvidenceCsv: (evidence: EvidenceRecordDto[], protocolSlug = "protocol") => {
+    const headers = [
+      "id",
+      "metricKey",
+      "metricName",
+      "observedValue",
+      "observedText",
+      "unit",
+      "verificationStatus",
+      "dataSource",
+      "providerSlug",
+      "operatorHost",
+      "independentCorroborationCount",
+      "receiptRef",
+      "requestedAt",
+      "limitations",
+    ];
+    const rows = evidence.map((e) => [
+      e.id,
+      e.metricKey ?? "",
+      e.metricName,
+      e.observedValue ?? "",
+      e.observedText ?? "",
+      e.unit,
+      e.verificationStatus,
+      e.dataSource,
+      e.providerSlug ?? "",
+      e.operatorHost ?? "",
+      String(e.independentCorroborationCount),
+      e.receiptRef ?? "",
+      e.requestedAt,
+      e.limitations ?? "",
+    ]);
+    const csv = buildCsvContent(headers, rows);
+    const slug = sanitizeFilenamePart(protocolSlug);
+    triggerFileDownload(new Blob([csv], { type: "text/csv;charset=utf-8;" }), `${slug}-ledgeriq-evidence-ledger.csv`);
+  },
+  downloadAuditBundleJson: (payload: Record<string, unknown>, protocolSlug = "protocol") => {
+    const json = JSON.stringify(payload, null, 2);
+    const slug = sanitizeFilenamePart(protocolSlug);
+    triggerFileDownload(new Blob([json], { type: "application/json;charset=utf-8;" }), `${slug}-ledgeriq-audit-bundle.json`);
   },
   getTelegraphCatalog: () =>
     fetchApi<{
@@ -455,6 +523,32 @@ export const apiClient = {
   getJobEventsUrl: (jobId: string) => `${API_BASE_URL}/api/v1/research-jobs/${jobId}/events`,
 };
 
+function sanitizeFilenamePart(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "protocol";
+}
+
+function escapeCsvCell(value: string): string {
+  if (/[",\r\n]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
+}
+
+function buildCsvContent(headers: string[], rows: string[][]): string {
+  return [headers.map(escapeCsvCell).join(","), ...rows.map((r) => r.map(escapeCsvCell).join(","))].join("\r\n");
+}
+
+function triggerFileDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
 export function formatFinancialValue(value: string | null, unit: string): string {
   if (value === null || value === undefined) return "UNAVAILABLE";
   const num = Number(value);
@@ -465,6 +559,7 @@ export function formatFinancialValue(value: string | null, unit: string): string
     return `$${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
   if (unit === "PERCENT") return `${num.toFixed(2)}%`;
+  if (unit === "MULTIPLE") return `${num.toFixed(2)}x`;
   if (unit === "TOKENS" || unit === "ADDRESSES") {
     if (Math.abs(num) >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(3)}B`;
     if (Math.abs(num) >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;

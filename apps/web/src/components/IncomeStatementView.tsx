@@ -14,10 +14,11 @@ import {
 import { Alert, Card, Col, Empty, Row, Segmented, Space, Spin, Statistic, Table, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { FileSearchOutlined, InfoCircleOutlined } from "@ant-design/icons";
-import { FileSearch } from "lucide-react";
+import { Download, FileSearch } from "lucide-react";
 import { Button } from "@/components/ui/icon-button-utils/button";
 import { MagicCard } from "@/registry/magicui/magic-card";
 import {
+  apiClient,
   formatFinancialValue,
   type EvidenceRecordDto,
   type IncomeMetricDto,
@@ -330,9 +331,19 @@ export function IncomeStatementView({
           </div>
         }
         extra={
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            <InfoCircleOutlined /> Expand any row for exact formula &amp; assumptions
-          </Text>
+          <Space size={10} wrap>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              <InfoCircleOutlined /> Expand any row for exact formula &amp; assumptions
+            </Text>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => apiClient.downloadIncomeStatementCsv(statement, statement.protocolName ?? "protocol")}
+            >
+              <Download />
+              <span>Export CSV</span>
+            </Button>
+          </Space>
         }
         styles={{ body: { padding: 0 } }}
       >

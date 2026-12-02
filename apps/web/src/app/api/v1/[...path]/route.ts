@@ -324,6 +324,69 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
           },
         });
       }
+      if (path.length === 4 && path[2] === "export" && path[3] === "csv") {
+        if (!job.incomeStatement) return NextResponse.json({ error: "Income statement not ready" }, { status: 404 });
+        const esc = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+        const headers = [
+          "metricKey",
+          "metricLabel",
+          "value",
+          "unit",
+          "currency",
+          "verificationStatus",
+          "sourceClassification",
+          "windowType",
+          "formula",
+          "assumptions",
+          "limitations",
+        ];
+        const rows = job.incomeStatement.metrics.map((m) =>
+          [
+            m.metricKey,
+            m.metricLabel,
+            m.value ? m.value.toFixed(6) : "",
+            m.unit,
+            m.currency ?? "",
+            m.verificationStatus,
+            m.sourceClassification,
+            m.windowType,
+            m.formula,
+            m.assumptions ?? "",
+            m.limitations ?? "",
+          ]
+            .map(esc)
+            .join(","),
+        );
+        const csv = [headers.join(","), ...rows].join("\r\n");
+        const filename = `${job.protocol.slug}-ledgeriq-income-statement-${job.id.slice(0, 8)}.csv`;
+        return new NextResponse(csv, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": `attachment; filename="${filename}"`,
+          },
+        });
+      }
+      if (path.length === 4 && path[2] === "export" && path[3] === "json") {
+        const filename = `${job.protocol.slug}-ledgeriq-audit-bundle-${job.id.slice(0, 8)}.json`;
+        const bundle = {
+          exportedAt: new Date().toISOString(),
+          job: serializeJobSummary(job),
+          incomeStatement: serializeIncomeStatement(job),
+          evidence: job.evidence,
+          washActivity: serializeWashActivity(job),
+          tokenSupply: serializeTokenSupply(job),
+          telegraphActivity: job.telegraphActivity,
+          report: job.report ?? null,
+        };
+        return new NextResponse(JSON.stringify(bundle, null, 2), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Disposition": `attachment; filename="${filename}"`,
+          },
+        });
+      }
     }
 
     if (req.method === "GET" && path.length === 2 && path[0] === "evidence") {

@@ -86,6 +86,7 @@ function fmtMetricVal(val: { toFixed: (d: number) => string } | null | undefined
   if (!val) return "UNAVAILABLE";
   if (unit === "USD" || unit === "USD_PER_ADDRESS") return `$${Number(val.toFixed(2)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   if (unit === "PERCENT") return `${val.toFixed(2)}%`;
+  if (unit === "MULTIPLE") return `${val.toFixed(2)}x`;
   if (unit === "TOKENS" || unit === "ADDRESSES") return Number(val.toFixed(2)).toLocaleString("en-US", { maximumFractionDigits: 2 });
   return val.toFixed(4);
 }

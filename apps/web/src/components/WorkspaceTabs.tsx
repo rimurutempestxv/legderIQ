@@ -418,7 +418,24 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
       children: (
         <Card
           title="Auditable Evidence Ledger"
-          extra={<Text type="secondary" style={{ fontSize: 12 }}>Click Inspect for raw JSON &amp; receipts</Text>}
+          extra={
+            <Space size={10} wrap>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Click Inspect for raw JSON &amp; receipts
+              </Text>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={(evidenceQuery.data?.evidence ?? []).length === 0}
+                onClick={() =>
+                  apiClient.downloadEvidenceCsv(evidenceQuery.data?.evidence ?? [], job.protocol.slug)
+                }
+              >
+                <Download />
+                <span>Export CSV</span>
+              </Button>
+            </Space>
+          }
           styles={{ body: { padding: 0 } }}
         >
           <Table<EvidenceRecordDto>
@@ -674,14 +691,49 @@ export function WorkspaceTabs({ jobId }: WorkspaceTabsProps) {
         <Card
           title={reportQuery.data.report.title}
           extra={
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => reportQuery.data?.report && void apiClient.downloadReportPdf(reportQuery.data.report)}
-            >
-              <Download />
-              <span>Export PDF</span>
-            </Button>
+            <Space size={8} wrap>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!incomeQuery.data?.ready}
+                onClick={() =>
+                  incomeQuery.data && apiClient.downloadIncomeStatementCsv(incomeQuery.data, job.protocol.slug)
+                }
+              >
+                <Download />
+                <span>CSV</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  apiClient.downloadAuditBundleJson(
+                    {
+                      exportedAt: new Date().toISOString(),
+                      job,
+                      incomeStatement: incomeQuery.data ?? null,
+                      evidence: evidenceQuery.data?.evidence ?? [],
+                      washActivity: washQuery.data?.washActivity ?? null,
+                      tokenSupply: supplyQuery.data ?? null,
+                      telegraphActivity: jobTelegraphRows,
+                      report: reportQuery.data?.report ?? null,
+                    },
+                    job.protocol.slug,
+                  )
+                }
+              >
+                <Download />
+                <span>JSON</span>
+              </Button>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => reportQuery.data?.report && void apiClient.downloadReportPdf(reportQuery.data.report)}
+              >
+                <Download />
+                <span>Export PDF</span>
+              </Button>
+            </Space>
           }
         >
           <Space direction="vertical" size={16} style={{ width: "100%" }}>

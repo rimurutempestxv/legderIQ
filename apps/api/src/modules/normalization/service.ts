@@ -149,7 +149,20 @@ export function normalizeTelegraphResponse(
     }
 
     case TELEGRAPH_INTENTS.WASH_TRADING_DETECTION: {
-      const parsed = WashTradingResponseSchema.safeParse(answer);
+      const normalizedRawAnswer: Record<string, unknown> = {
+        ...answer,
+        verdict: typeof answer.verdict === "string" ? answer.verdict.trim().toLowerCase() : answer.verdict,
+        summary:
+          answer.summary ??
+          (typeof answer.analysis === "string"
+            ? answer.analysis
+            : typeof answer.explanation === "string"
+              ? answer.explanation
+              : typeof answer.reasoning === "string"
+                ? answer.reasoning
+                : undefined),
+      };
+      const parsed = WashTradingResponseSchema.safeParse(normalizedRawAnswer);
       if (!parsed.success) {
         return {
           intentId,
