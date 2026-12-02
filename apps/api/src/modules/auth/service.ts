@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { verifyMessage } from "viem";
 import type { PrismaClient } from "@crypto-intel/db";
 
 // =============================================================================
@@ -7,10 +8,12 @@ import type { PrismaClient } from "@crypto-intel/db";
 // Dual-mode:
 //  - PostgreSQL (Prisma `User` + `ResearchJob` / `AuditLog`) when DATABASE_URL is active
 //  - Serverless-resilient HMAC-SHA256 signed HttpOnly cookies + in-memory fallback
-// Enforces hard rolling 24-hour per-user request limits BEFORE paid Telegraph calls.
+// Supports: Email/Password, Google OAuth 2.0, GitHub OAuth, EIP-191 Wallet (SIWE),
+// and 1-Click Guest Reviewer. Enforces rolling 24h per-user quotas BEFORE paid calls.
 
 export const SESSION_COOKIE_NAME = "ledgeriq_session";
 export const QUOTA_COOKIE_NAME = "ledgeriq_quota";
+export const OAUTH_STATE_COOKIE_NAME = "ledgeriq_oauth_state";
 export const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export type UserRoleType = "ANALYST" | "ADMIN" | "REVIEWER";
@@ -337,6 +340,210 @@ export class AuthQuotaService {
       email: `reviewer-${digest}@ledgeriq.guest`,
       displayName: "Guest Reviewer",
       role: "REVIEWER",
+    };
+    return { user, sessionToken: this.createSessionToken(user) };
+  }
+
+  /**
+   * Creates a short-lived signed OAuth CSRF state token (10-minute TTL).
+   */
+  createOAuthState(provider: "google" | "github"): { state: string; cookieToken: string } {
+    const state = randomBytes(16).toString("hex");
+    const payload = {
+      state,
+      provider,
+      exp: Math.floor(Date.now() / 1000) + 10 * 60,
+    };
+    return { state, cookieToken: this.signPayload(payload) };
+  }
+
+  verifyOAuthState(
+    expectedProvider: "google" | "github",
+    returnedState: string | null,
+    cookieHeader: string | null | undefined,
+  ): boolean {
+    if (!returnedState) return false;
+    const cookies = parseCookieHeader(cookieHeader);
+    const parsed = this.verifyPayload<{ state: string; provider: string; exp: number }>(
+      cookies[OAUTH_STATE_COOKIE_NAME],
+    );
+    if (!parsed) return false;
+    if (parsed.provider !== expectedProvider) return false;
+    if (parsed.exp < Math.floor(Date.now() / 1000)) return false;
+    const a = Buffer.from(parsed.state);
+    const b = Buffer.from(returnedState);
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
+
+  /**
+   * Upserts or authenticates an OAuth user (Google or GitHub) across Prisma or memory.
+   */
+  async loginOrCreateOAuthUser(input: {
+    provider: "google" | "github";
+    email: string;
+    displayName: string;
+  }): Promise<{ user: AuthenticatedUser; sessionToken: string }> {
+    const email = normalizeEmail(input.email);
+    const displayName = (input.displayName.trim() || email.split("@")[0] || "Analyst").slice(0, 64);
+
+    if (this.cfg.db) {
+      try {
+        const existing = await this.cfg.db.user.findUnique({ where: { email } });
+        if (existing) {
+          const user: AuthenticatedUser = {
+            id: existing.id,
+            email: existing.email,
+            displayName: existing.displayName || displayName,
+            role: existing.role,
+          };
+          return { user, sessionToken: this.createSessionToken(user) };
+        }
+        const created = await this.cfg.db.user.create({
+          data: { email, displayName, passwordHash: null, role: "ANALYST" },
+        });
+        const user: AuthenticatedUser = {
+          id: created.id,
+          email: created.email,
+          displayName: created.displayName,
+          role: created.role,
+        };
+        return { user, sessionToken: this.createSessionToken(user) };
+      } catch {
+        // Fall through to deterministic memory/stateless identity if DB unavailable
+      }
+    }
+
+    const existingMem = this.memUsers.get(email);
+    if (existingMem) {
+      const user: AuthenticatedUser = {
+        id: existingMem.id,
+        email: existingMem.email,
+        displayName: existingMem.displayName,
+        role: existingMem.role,
+      };
+      return { user, sessionToken: this.createSessionToken(user) };
+    }
+
+    const deterministicId = `oauth-${input.provider}-${createHmac("sha256", this.signingKey).update(email).digest("hex").slice(0, 16)}`;
+    const user: AuthenticatedUser = {
+      id: deterministicId,
+      email,
+      displayName,
+      role: "ANALYST",
+    };
+    return { user, sessionToken: this.createSessionToken(user) };
+  }
+
+  /**
+   * Issues a short-lived signed EIP-191 wallet sign-in challenge (5-minute TTL).
+   */
+  createWalletChallenge(address: string, domain = "ledgeriq-fi.vercel.app"): {
+    nonce: string;
+    nonceToken: string;
+    message: string;
+  } {
+    const clean = address.trim();
+    if (!/^0x[a-fA-F0-9]{40}$/.test(clean)) {
+      throw new AuthError(400, "INVALID_WALLET", "Please provide a valid 0x-prefixed EVM wallet address.");
+    }
+    const nonce = randomBytes(16).toString("hex");
+    const issuedAt = new Date().toISOString();
+    const message = [
+      `LedgerIQ wants you to sign in with your Ethereum account:`,
+      clean,
+      ``,
+      `Sign this message to authenticate with LedgerIQ. No gas fees or on-chain transaction will be triggered.`,
+      ``,
+      `Domain: ${domain}`,
+      `Nonce: ${nonce}`,
+      `Issued At: ${issuedAt}`,
+    ].join("\n");
+
+    const nonceToken = this.signPayload({
+      address: clean.toLowerCase(),
+      nonce,
+      message,
+      exp: Math.floor(Date.now() / 1000) + 5 * 60,
+    });
+
+    return { nonce, nonceToken, message };
+  }
+
+  /**
+   * Cryptographically verifies an EIP-191 wallet signature via viem and issues a session.
+   */
+  async verifyWalletLogin(input: {
+    address: string;
+    signature: string;
+    nonceToken: string;
+  }): Promise<{ user: AuthenticatedUser; sessionToken: string }> {
+    const cleanAddr = input.address.trim();
+    if (!/^0x[a-fA-F0-9]{40}$/.test(cleanAddr)) {
+      throw new AuthError(400, "INVALID_WALLET", "Invalid EVM wallet address.");
+    }
+    if (!/^0x[a-fA-F0-9]+$/.test(input.signature.trim())) {
+      throw new AuthError(400, "INVALID_SIGNATURE", "Invalid wallet signature format.");
+    }
+
+    const challenge = this.verifyPayload<{
+      address: string;
+      nonce: string;
+      message: string;
+      exp: number;
+    }>(input.nonceToken);
+
+    if (!challenge || challenge.exp < Math.floor(Date.now() / 1000)) {
+      throw new AuthError(401, "CHALLENGE_EXPIRED", "Wallet sign-in challenge expired. Please try again.");
+    }
+    if (challenge.address !== cleanAddr.toLowerCase()) {
+      throw new AuthError(401, "ADDRESS_MISMATCH", "Signed wallet address does not match challenge.");
+    }
+
+    const valid = await verifyMessage({
+      address: cleanAddr as `0x${string}`,
+      message: challenge.message,
+      signature: input.signature.trim() as `0x${string}`,
+    }).catch(() => false);
+
+    if (!valid) {
+      throw new AuthError(401, "SIGNATURE_INVALID", "Wallet cryptographic signature verification failed.");
+    }
+
+    const shortLabel = `${cleanAddr.slice(0, 6)}…${cleanAddr.slice(-4)}`;
+    const walletEmail = `${cleanAddr.toLowerCase()}@wallet.ledgeriq`;
+
+    if (this.cfg.db) {
+      try {
+        const existing = await this.cfg.db.user.findUnique({ where: { email: walletEmail } });
+        if (existing) {
+          const user: AuthenticatedUser = {
+            id: existing.id,
+            email: existing.email,
+            displayName: existing.displayName,
+            role: existing.role,
+          };
+          return { user, sessionToken: this.createSessionToken(user) };
+        }
+        const created = await this.cfg.db.user.create({
+          data: { email: walletEmail, displayName: shortLabel, passwordHash: null, role: "ANALYST" },
+        });
+        const user: AuthenticatedUser = {
+          id: created.id,
+          email: created.email,
+          displayName: created.displayName,
+          role: created.role,
+        };
+        return { user, sessionToken: this.createSessionToken(user) };
+      } catch {
+        // Fallback to deterministic wallet ID
+      }
+    }
+
+    const user: AuthenticatedUser = {
+      id: `wallet-${cleanAddr.toLowerCase()}`,
+      email: walletEmail,
+      displayName: shortLabel,
+      role: "ANALYST",
     };
     return { user, sessionToken: this.createSessionToken(user) };
   }

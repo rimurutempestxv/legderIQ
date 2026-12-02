@@ -366,10 +366,17 @@ export interface AuthUserDto {
   role: "ANALYST" | "ADMIN" | "REVIEWER" | string;
 }
 
+export interface AuthProvidersDto {
+  google: boolean;
+  github: boolean;
+  wallet: boolean;
+}
+
 export interface AuthMeResponse {
   authenticated: boolean;
   reviewerBypass: boolean;
   user: AuthUserDto | null;
+  providers?: AuthProvidersDto;
   quota?: UserQuotaSnapshotDto;
 }
 
@@ -474,6 +481,17 @@ export const apiClient = {
     fetchApi<AuthMeResponse>("/api/v1/auth/guest", {
       method: "POST",
     }),
+  requestWalletNonce: (address: string) =>
+    fetchApi<{ nonce: string; nonceToken: string; message: string }>("/api/v1/auth/wallet/nonce", {
+      method: "POST",
+      body: JSON.stringify({ address }),
+    }),
+  verifyWalletLogin: (body: { address: string; signature: string; nonceToken: string }) =>
+    fetchApi<AuthMeResponse>("/api/v1/auth/wallet/verify", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  getOAuthStartUrl: (provider: "google" | "github") => `${API_BASE_URL}/api/v1/auth/oauth/${provider}`,
   logout: () =>
     fetchApi<{ authenticated: boolean; user: null }>("/api/v1/auth/logout", {
       method: "POST",

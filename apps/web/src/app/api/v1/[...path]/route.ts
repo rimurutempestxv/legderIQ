@@ -10,6 +10,7 @@ import {
   createApiRuntime,
   DailyQuotaExceededError,
   formatSetCookie,
+  OAUTH_STATE_COOKIE_NAME,
   QUOTA_COOKIE_NAME,
   renderReportToPdfBuffer,
   SEPOLIA_CAIP2,
@@ -180,12 +181,18 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
     }
 
     if (req.method === "GET" && route === "auth/me") {
+      const providers = {
+        google: Boolean(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET),
+        github: Boolean(config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET),
+        wallet: true,
+      };
       const user = resolveRequestUser(req, rt);
       if (!user) {
         return NextResponse.json({
           authenticated: false,
           reviewerBypass: false,
           user: null,
+          providers,
           quota: {
             windowHours: 24,
             research: { used: 0, limit: authService.dailyResearchLimit, remaining: authService.dailyResearchLimit, resetAt: null },
@@ -198,8 +205,224 @@ async function dispatch(req: NextRequest, context: { params: Promise<{ path: str
         authenticated: true,
         reviewerBypass: config.DEMO_BYPASS_AUTH && !authService.getSessionFromCookieHeader(cookieHeader),
         user,
+        providers,
         quota,
       });
+    }
+
+    if (req.method === "POST" && route === "auth/wallet/nonce") {
+      const body = (await req.json().catch(() => ({}))) as { address?: string };
+      const domain = req.nextUrl.host || "ledgeriq-fi.vercel.app";
+      const challenge = authService.createWalletChallenge(body.address ?? "", domain);
+      return NextResponse.json(challenge);
+    }
+
+    if (req.method === "POST" && route === "auth/wallet/verify") {
+      const body = (await req.json().catch(() => ({}))) as {
+        address?: string;
+        signature?: string;
+        nonceToken?: string;
+      };
+      const { user, sessionToken } = await authService.verifyWalletLogin({
+        address: body.address ?? "",
+        signature: body.signature ?? "",
+        nonceToken: body.nonceToken ?? "",
+      });
+      const quota = await authService.getQuotaStatus(user.id, cookieHeader);
+      const res = NextResponse.json({ authenticated: true, reviewerBypass: false, user, quota });
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(SESSION_COOKIE_NAME, sessionToken, { maxAgeSeconds: 7 * 24 * 60 * 60, secure: secureCookie }),
+      );
+      return res;
+    }
+
+    if (req.method === "GET" && route === "auth/oauth/google") {
+      const origin = req.nextUrl.origin;
+      if (!config.GOOGLE_CLIENT_ID || !config.GOOGLE_CLIENT_SECRET) {
+        return NextResponse.redirect(
+          `${origin}/?auth_error=${encodeURIComponent("Google sign-in requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel Environment Variables.")}`,
+        );
+      }
+      const { state, cookieToken } = authService.createOAuthState("google");
+      const redirectUri = `${origin}/api/v1/auth/oauth/google/callback`;
+      const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      authUrl.searchParams.set("client_id", config.GOOGLE_CLIENT_ID);
+      authUrl.searchParams.set("redirect_uri", redirectUri);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set("scope", "openid email profile");
+      authUrl.searchParams.set("state", state);
+      authUrl.searchParams.set("prompt", "select_account");
+      const res = NextResponse.redirect(authUrl.toString());
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(OAUTH_STATE_COOKIE_NAME, cookieToken, { maxAgeSeconds: 600, secure: secureCookie }),
+      );
+      return res;
+    }
+
+    if (req.method === "GET" && route === "auth/oauth/google/callback") {
+      const origin = req.nextUrl.origin;
+      const errParam = req.nextUrl.searchParams.get("error");
+      const code = req.nextUrl.searchParams.get("code");
+      const state = req.nextUrl.searchParams.get("state");
+      if (errParam || !code) {
+        return NextResponse.redirect(
+          `${origin}/?auth_error=${encodeURIComponent(errParam === "access_denied" ? "Google sign-in was canceled." : "Google sign-in did not return an authorization code.")}`,
+        );
+      }
+      if (!config.GOOGLE_CLIENT_ID || !config.GOOGLE_CLIENT_SECRET) {
+        return NextResponse.redirect(`${origin}/?auth_error=${encodeURIComponent("Google OAuth is not configured on the server.")}`);
+      }
+      if (!authService.verifyOAuthState("google", state, cookieHeader)) {
+        return NextResponse.redirect(`${origin}/?auth_error=${encodeURIComponent("Invalid or expired Google OAuth state. Please try again.")}`);
+      }
+
+      const redirectUri = `${origin}/api/v1/auth/oauth/google/callback`;
+      const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code,
+          client_id: config.GOOGLE_CLIENT_ID,
+          client_secret: config.GOOGLE_CLIENT_SECRET,
+          redirect_uri: redirectUri,
+          grant_type: "authorization_code",
+        }),
+      });
+      const tokenData = (await tokenRes.json().catch(() => ({}))) as { access_token?: string };
+      if (!tokenRes.ok || !tokenData.access_token) {
+        return NextResponse.redirect(`${origin}/?auth_error=${encodeURIComponent("Failed to exchange Google OAuth token.")}`);
+      }
+
+      const profileRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      });
+      const profile = (await profileRes.json().catch(() => ({}))) as { email?: string; name?: string };
+      if (!profileRes.ok || !profile.email) {
+        return NextResponse.redirect(`${origin}/?auth_error=${encodeURIComponent("Google account did not provide a verified email.")}`);
+      }
+
+      const { sessionToken } = await authService.loginOrCreateOAuthUser({
+        provider: "google",
+        email: profile.email,
+        displayName: profile.name || profile.email.split("@")[0] || "Google User",
+      });
+      const res = NextResponse.redirect(`${origin}/`);
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(SESSION_COOKIE_NAME, sessionToken, { maxAgeSeconds: 7 * 24 * 60 * 60, secure: secureCookie }),
+      );
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(OAUTH_STATE_COOKIE_NAME, "", { maxAgeSeconds: 0, secure: secureCookie }),
+      );
+      return res;
+    }
+
+    if (req.method === "GET" && route === "auth/oauth/github") {
+      const origin = req.nextUrl.origin;
+      if (!config.GITHUB_CLIENT_ID || !config.GITHUB_CLIENT_SECRET) {
+        return NextResponse.redirect(
+          `${origin}/?auth_error=${encodeURIComponent("GitHub sign-in requires GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in Vercel Environment Variables.")}`,
+        );
+      }
+      const { state, cookieToken } = authService.createOAuthState("github");
+      const redirectUri = `${origin}/api/v1/auth/oauth/github/callback`;
+      const authUrl = new URL("https://github.com/login/oauth/authorize");
+      authUrl.searchParams.set("client_id", config.GITHUB_CLIENT_ID);
+      authUrl.searchParams.set("redirect_uri", redirectUri);
+      authUrl.searchParams.set("scope", "read:user user:email");
+      authUrl.searchParams.set("state", state);
+      const res = NextResponse.redirect(authUrl.toString());
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(OAUTH_STATE_COOKIE_NAME, cookieToken, { maxAgeSeconds: 600, secure: secureCookie }),
+      );
+      return res;
+    }
+
+    if (req.method === "GET" && route === "auth/oauth/github/callback") {
+      const origin = req.nextUrl.origin;
+      const errParam = req.nextUrl.searchParams.get("error");
+      const code = req.nextUrl.searchParams.get("code");
+      const state = req.nextUrl.searchParams.get("state");
+      if (errParam || !code) {
+        return NextResponse.redirect(
+          `${origin}/?auth_error=${encodeURIComponent(errParam === "access_denied" ? "GitHub sign-in was canceled." : "GitHub sign-in did not return an authorization code.")}`,
+        );
+      }
+      if (!config.GITHUB_CLIENT_ID || !config.GITHUB_CLIENT_SECRET) {
+        return NextResponse.redirect(`${origin}/?auth_error=${encodeURIComponent("GitHub OAuth is not configured on the server.")}`);
+      }
+      if (!authService.verifyOAuthState("github", state, cookieHeader)) {
+        return NextResponse.redirect(`${origin}/?auth_error=${encodeURIComponent("Invalid or expired GitHub OAuth state. Please try again.")}`);
+      }
+
+      const redirectUri = `${origin}/api/v1/auth/oauth/github/callback`;
+      const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          client_id: config.GITHUB_CLIENT_ID,
+          client_secret: config.GITHUB_CLIENT_SECRET,
+          code,
+          redirect_uri: redirectUri,
+        }),
+      });
+      const tokenData = (await tokenRes.json().catch(() => ({}))) as { access_token?: string };
+      if (!tokenRes.ok || !tokenData.access_token) {
+        return NextResponse.redirect(`${origin}/?auth_error=${encodeURIComponent("Failed to exchange GitHub OAuth token.")}`);
+      }
+
+      const ghHeaders = {
+        Authorization: `Bearer ${tokenData.access_token}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "LedgerIQ-App",
+      };
+      const userRes = await fetch("https://api.github.com/user", { headers: ghHeaders });
+      const ghUser = (await userRes.json().catch(() => ({}))) as {
+        id?: number;
+        login?: string;
+        name?: string;
+        email?: string | null;
+      };
+      let email = ghUser.email ?? null;
+      if (!email) {
+        const emailsRes = await fetch("https://api.github.com/user/emails", { headers: ghHeaders });
+        const emails = (await emailsRes.json().catch(() => [])) as Array<{
+          email: string;
+          primary?: boolean;
+          verified?: boolean;
+        }>;
+        if (Array.isArray(emails)) {
+          const best = emails.find((e) => e.primary && e.verified) ?? emails.find((e) => e.verified) ?? emails[0];
+          email = best?.email ?? null;
+        }
+      }
+      const resolvedEmail = email || (ghUser.login ? `${ghUser.login.toLowerCase()}@users.noreply.github.com` : null);
+      if (!resolvedEmail) {
+        return NextResponse.redirect(`${origin}/?auth_error=${encodeURIComponent("GitHub account did not provide an email or username.")}`);
+      }
+
+      const { sessionToken } = await authService.loginOrCreateOAuthUser({
+        provider: "github",
+        email: resolvedEmail,
+        displayName: ghUser.name || ghUser.login || "GitHub User",
+      });
+      const res = NextResponse.redirect(`${origin}/`);
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(SESSION_COOKIE_NAME, sessionToken, { maxAgeSeconds: 7 * 24 * 60 * 60, secure: secureCookie }),
+      );
+      res.headers.append(
+        "Set-Cookie",
+        formatSetCookie(OAUTH_STATE_COOKIE_NAME, "", { maxAgeSeconds: 0, secure: secureCookie }),
+      );
+      return res;
     }
 
     if (req.method === "POST" && route === "auth/register") {

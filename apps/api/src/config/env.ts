@@ -21,6 +21,12 @@ export const EnvConfigSchema = z.object({
   USER_DAILY_RESEARCH_LIMIT: z.coerce.number().int().min(1).max(100).default(3),
   USER_DAILY_ASK_LIMIT: z.coerce.number().int().min(1).max(500).default(15),
 
+  // OAuth Providers (Google & GitHub — optional server-side credentials)
+  GOOGLE_CLIENT_ID: z.string().optional().transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
+  GOOGLE_CLIENT_SECRET: z.string().optional().transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
+  GITHUB_CLIENT_ID: z.string().optional().transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
+  GITHUB_CLIENT_SECRET: z.string().optional().transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
+
   // PostgreSQL
   DATABASE_URL: z.string().min(1),
 

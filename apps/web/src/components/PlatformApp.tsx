@@ -523,6 +523,7 @@ export function PlatformApp({
       <LoginStage
         dailyResearchLimit={hWithQuota?.userQuotas?.dailyResearchLimit ?? 3}
         dailyAskLimit={hWithQuota?.userQuotas?.dailyAskLimit ?? 15}
+        providers={authQuery.data.providers}
         onAuthenticated={(authRes) => {
           queryClient.setQueryData(["auth-me"], authRes);
           void queryClient.invalidateQueries({ queryKey: ["auth-me"] });

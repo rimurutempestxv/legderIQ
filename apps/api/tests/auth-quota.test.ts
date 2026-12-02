@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { privateKeyToAccount } from "viem/accounts";
 import {
   AuthError,
   AuthQuotaService,
   DailyQuotaExceededError,
+  OAUTH_STATE_COOKIE_NAME,
   QUOTA_COOKIE_NAME,
   QUOTA_WINDOW_MS,
 } from "../src/modules/auth/service.js";
@@ -78,5 +80,53 @@ describe("AuthQuotaService — Login, Signed Sessions & 24-Hour Per-User Quotas"
     );
     expect(rAfter24h.quota.research.used).toBe(2);
     expect(rAfter24h.quota.research.remaining).toBe(0);
+  });
+
+  it("verifies EIP-191 wallet sign-in signatures via viem and validates OAuth CSRF state tokens", async () => {
+    const auth = new AuthQuotaService({
+      secret: "unit-test-secret-at-least-32-chars-long",
+      dailyResearchLimit: 3,
+      dailyAskLimit: 15,
+    });
+
+    // 1. Wallet SIWE cryptographic signature verification
+    const account = privateKeyToAccount(
+      "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    );
+    const challenge = auth.createWalletChallenge(account.address, "ledgeriq-fi.vercel.app");
+    const signature = await account.signMessage({ message: challenge.message });
+
+    const loggedIn = await auth.verifyWalletLogin({
+      address: account.address,
+      signature,
+      nonceToken: challenge.nonceToken,
+    });
+    expect(loggedIn.user.id).toBe(`wallet-${account.address.toLowerCase()}`);
+    expect(loggedIn.user.email).toBe(`${account.address.toLowerCase()}@wallet.ledgeriq`);
+    expect(auth.verifySessionToken(loggedIn.sessionToken)?.id).toBe(loggedIn.user.id);
+
+    // Reject forged/tampered signature
+    await expect(
+      auth.verifyWalletLogin({
+        address: account.address,
+        signature: "0x" + "11".repeat(65),
+        nonceToken: challenge.nonceToken,
+      }),
+    ).rejects.toThrow(AuthError);
+
+    // 2. OAuth CSRF state validation & Google/GitHub user session creation
+    const { state, cookieToken } = auth.createOAuthState("google");
+    const cookieHeader = `${OAUTH_STATE_COOKIE_NAME}=${encodeURIComponent(cookieToken)}`;
+    expect(auth.verifyOAuthState("google", state, cookieHeader)).toBe(true);
+    expect(auth.verifyOAuthState("github", state, cookieHeader)).toBe(false);
+    expect(auth.verifyOAuthState("google", "wrong-state", cookieHeader)).toBe(false);
+
+    const oauthUser = await auth.loginOrCreateOAuthUser({
+      provider: "github",
+      email: "dev@example.com",
+      displayName: "Octocat Dev",
+    });
+    expect(oauthUser.user.email).toBe("dev@example.com");
+    expect(auth.verifySessionToken(oauthUser.sessionToken)?.displayName).toBe("Octocat Dev");
   });
 });
