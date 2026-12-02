@@ -55,7 +55,6 @@ import {
 import { Button } from "@/components/ui/icon-button-utils/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { MagicCard } from "@/registry/magicui/magic-card";
-import ApprovalCard, { RollingDigits, type ApprovalQuestion } from "@/components/ui/approval-card";
 import LiquidGlassExpandableSidebar, {
   type GlassNavGroup,
   type GlassNavItem,
@@ -83,28 +82,6 @@ const { Paragraph, Text, Title } = Typography;
 
 type NavSection = "overview" | "workspace" | "discovery" | "telegraph" | "reports" | "settings";
 
-const RESEARCH_PLANNER_QUESTIONS: ApprovalQuestion[] = [
-  {
-    q: "Which protocol should LedgerIQ audit?",
-    type: "radio",
-    options: ["Uniswap v3 (UNI)", "Aave v3 (AAVE)", "Custom EVM contract"],
-  },
-  {
-    q: "Which evidence layers should we include?",
-    type: "check",
-    options: [
-      "Deterministic Income Statement",
-      "Telegraph Sepolia Escrow",
-      "Wash Activity & Supply Audit",
-    ],
-  },
-  {
-    q: "Select the reporting window",
-    type: "radio",
-    options: ["7-Day Sprint", "30-Day Institutional", "90-Day Quarterly"],
-  },
-];
-
 export function PlatformApp() {
   const queryClient = useQueryClient();
   const { mode, toggleMode } = useLedgerTheme();
@@ -120,6 +97,7 @@ export function PlatformApp() {
   const [discoveryQuery, setDiscoveryQuery] = useState("");
   const [windowDays, setWindowDays] = useState<7 | 30 | 90>(30);
   const [launcherMode, setLauncherMode] = useState<LauncherMode>("golden-path");
+  const [methodologyOpen, setMethodologyOpen] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
   const [sessionJobs, setSessionJobs] = useState<ResearchJobSummary[]>([]);
   const [sessionTelegraph, setSessionTelegraph] = useState<TelegraphActivityRow[]>([]);
@@ -202,32 +180,6 @@ export function PlatformApp() {
   const launchGoldenProtocol = (slug: string, overrideWindowDays?: 7 | 30 | 90) => {
     setCustomError(null);
     startJobMutation.mutate({ protocolSlug: slug, windowDays: overrideWindowDays ?? windowDays });
-  };
-
-  const handleApprovalSubmitted = (
-    answers: Record<number, number[]>,
-    customAnswers: Record<number, string>,
-  ) => {
-    const windowChoice = answers[2]?.[0];
-    const chosenWindow: 7 | 30 | 90 =
-      windowChoice === 0 ? 7 : windowChoice === 2 ? 90 : 30;
-    setWindowDays(chosenWindow);
-
-    const protocolChoice = answers[0]?.[0];
-    const customProtocolText = (customAnswers[0] ?? "").trim().toLowerCase();
-
-    if (protocolChoice === 2) {
-      setLauncherMode("custom-evm");
-      document.getElementById("liq-launcher")?.scrollIntoView({ behavior: "smooth" });
-      return;
-    }
-
-    if (protocolChoice === 1 || customProtocolText.includes("aave")) {
-      launchGoldenProtocol("aave-v3", chosenWindow);
-      return;
-    }
-
-    launchGoldenProtocol("uniswap-v3", chosenWindow);
   };
 
   const handleLauncherSubmit = async (payload: LaunchPayload) => {
@@ -850,124 +802,32 @@ export function PlatformApp() {
               <HeroBanner
                 isDesktop={isDesktop}
                 epochNumber={catalogQuery.data?.epoch?.current_epoch}
+                epochLoading={catalogQuery.isPending}
                 totalIntents={catalogQuery.data?.totalCanonicalIntents ?? 136}
                 geminiConfigured={Boolean(
                   (health as (typeof health & { aiAnalyst?: { geminiConfigured?: boolean } }) | undefined)
                     ?.aiAnalyst?.geminiConfigured,
                 )}
                 onExploreOverview={() =>
-                  document.getElementById("liq-overview")?.scrollIntoView({ behavior: "smooth" })
+                  document.getElementById("liq-launcher")?.scrollIntoView({ behavior: "smooth" })
                 }
                 onRunSuggestedAudit={(slug, days) => launchGoldenProtocol(slug, days)}
               />
 
-              {/* Section Transition into Overview */}
-              <div id="liq-overview" className="liq-section-divider">
-                <span className="liq-eyebrow">OVERVIEW &amp; INTERACTIVE RESEARCH PLANNER</span>
-                <span className="liq-section-divider-line" aria-hidden="true" />
-              </div>
-
-              {/* Overview Split + Human-in-the-Loop Research Planner */}
-              <div className="liq-overview-split">
-                <div className="liq-overview-copy">
-                  <Title
-                    level={2}
-                    className="liq-overview-heading"
-                    style={{ margin: 0, color: "var(--ink)" }}
-                  >
-                    Configure &amp; launch an evidence-backed audit.
-                  </Title>
-
-                  <Paragraph className="liq-overview-lead" style={{ margin: 0 }}>
-                    Use the interactive research planner or launch a golden-path target directly.
-                    Every metric preserves its upstream snapshot, operator host, and deterministic
-                    accounting formula.
-                  </Paragraph>
-
-                  <div className="liq-overview-actions">
-                    <Button
-                      variant="accent"
-                      size="sm"
-                      loading={startJobMutation.isPending}
-                      onClick={() => launchGoldenProtocol("uniswap-v3")}
-                    >
-                      <img
-                        src="/logos/uniswap.png"
-                        alt=""
-                        width={15}
-                        height={15}
-                        style={{ borderRadius: "9999px", objectFit: "cover", display: "block" }}
-                      />
-                      <span>{isDesktop ? "Run Uniswap v3 Research" : "Uniswap v3"}</span>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      loading={startJobMutation.isPending}
-                      onClick={() => launchGoldenProtocol("aave-v3")}
-                    >
-                      <img
-                        src="/logos/aave.png"
-                        alt=""
-                        width={15}
-                        height={15}
-                        style={{ borderRadius: "9999px", objectFit: "cover", display: "block" }}
-                      />
-                      <span>{isDesktop ? "Run Aave v3 Research" : "Aave v3"}</span>
-                    </Button>
-                  </div>
-
-                  <div className="liq-stat-strip">
-                    <div className="liq-stat-item">
-                      <span className="liq-stat-value">
-                        <RollingDigits value={`${goldenProtocols.length}`} /> live
-                      </span>
-                      <span className="liq-stat-label">Golden-Path</span>
-                    </div>
-                    <div className="liq-stat-item">
-                      <span className="liq-stat-value">
-                        <RollingDigits value={`${jobs.length}`} />
-                      </span>
-                      <span className="liq-stat-label">Session Jobs</span>
-                    </div>
-                    <div className="liq-stat-item">
-                      <span className="liq-stat-value liq-stat-value--sm">
-                        {health?.settlementLayer.credentialsConfigured
-                          ? "Live Sepolia"
-                          : "Dry-Run Probe"}
-                      </span>
-                      <span className="liq-stat-label">Telegraph Mode</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="liq-overview-planner">
-                  <ApprovalCard
-                    eyebrow="INTERACTIVE RESEARCH PLANNER"
-                    questions={RESEARCH_PLANNER_QUESTIONS}
-                    defaultAnswers={{ 1: [0, 1, 2] }}
-                    labels={{
-                      skip: "Skip",
-                      continue: "Continue",
-                      send: "Launch",
-                      customPlaceholder: "Or enter protocol name…",
-                      sentMessage: "Research plan launched",
-                      reopenLabel: "Open research planner",
-                    }}
-                    onSubmitted={handleApprovalSubmitted}
-                  />
-                </div>
-              </div>
-
-              {/* Autonomous Protocol Research Launcher + 4-Up System Invariants */}
+              {/* Single Primary On-Chain Audit Launcher */}
               <ResearchLauncher
                 mode={launcherMode}
                 onModeChange={setLauncherMode}
                 windowRange={`${windowDays}D` as LookbackWindow}
                 onWindowRangeChange={(w) => setWindowDays(w === "7D" ? 7 : w === "90D" ? 90 : 30)}
                 maxJobBudgetUsd={health?.spendGuardrails.maxJobBudgetUsd ?? "0.50"}
+                telegraphLive={Boolean(health?.settlementLayer.credentialsConfigured)}
+                remainingAudits24h={userQuota?.research.remaining}
+                dailyAuditLimit={userQuota?.research.limit}
                 isLaunching={startJobMutation.isPending}
                 errorMessage={customError}
+                methodologyOpen={methodologyOpen}
+                onMethodologyOpenChange={setMethodologyOpen}
                 onLaunch={handleLauncherSubmit}
                 onOpenJob={(id) => {
                   setActiveJobId(id);
@@ -1317,6 +1177,10 @@ export function PlatformApp() {
         <SiteFooter
           mode={mode}
           onToggleMode={toggleMode}
+          onOpenMethodology={() => {
+            setSection("overview");
+            setMethodologyOpen(true);
+          }}
           onNavigate={(next) => {
             setSection(next);
             window.scrollTo({ top: 0, behavior: "smooth" });

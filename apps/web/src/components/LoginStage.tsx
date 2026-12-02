@@ -135,13 +135,13 @@ export function LoginStage({
               <div style={{ marginBottom: 22 }}>
                 <span className="liq-emerald-pill" style={{ marginBottom: 14, display: "inline-flex" }}>
                   <span className="liq-emerald-dot" />
-                  <span>INSTITUTIONAL ACCESS · 24H QUOTA GUARDED</span>
+                  <span>VERIFIABLE AUDIT ACCESS · 24H QUOTA GUARDED</span>
                 </span>
                 <Title level={3} style={{ margin: "0 0 6px", letterSpacing: "-0.03em" }}>
                   {tab === "login" ? "Sign in to LedgerIQ" : "Create your analyst account"}
                 </Title>
                 <Paragraph type="secondary" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>
-                  Authenticate to launch evidence-backed on-chain audits and live Telegraph Sepolia verifications.
+                  Sign in to run Ethereum Mainnet supply &amp; fee audits backed by receipt-logged Telegraph queries (Sepolia testnet).
                 </Paragraph>
               </div>
 

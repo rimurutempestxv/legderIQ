@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Typography } from "antd";
+import { Tooltip, Typography } from "antd";
 import { ArrowDown, ArrowUp, ArrowUpRight, Sparkles, X } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/icon-button-utils/button";
@@ -21,6 +21,7 @@ const SUGGESTED_PROMPTS = [
 export interface HeroBannerProps {
   isDesktop: boolean;
   epochNumber?: number | string;
+  epochLoading?: boolean;
   totalIntents: number;
   geminiConfigured?: boolean;
   onExploreOverview: () => void;
@@ -30,6 +31,7 @@ export interface HeroBannerProps {
 export function HeroBanner({
   isDesktop,
   epochNumber,
+  epochLoading = false,
   totalIntents,
   geminiConfigured = false,
   onExploreOverview,
@@ -75,9 +77,40 @@ export function HeroBanner({
           <div className="liq-hero-minimal-body">
             <span className="liq-emerald-pill" style={{ marginBottom: 18 }}>
               <span className="liq-emerald-dot" />
-              <span>
-                TELEGRAPH EPOCH #{epochNumber ?? "…"} · {totalIntents} INTENTS
-              </span>
+              {epochNumber ? (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <Tooltip title="Telegraph Protocol: decentralized marketplace of independent data miners paid per query via Ethereum Sepolia testnet escrow.">
+                    <span style={{ borderBottom: "1px dotted currentColor", cursor: "help" }}>TELEGRAPH</span>
+                  </Tooltip>
+                  <Tooltip title="Epoch: 3-hour scoring cycle during which Telegraph ranks active data miners by accuracy and uptime.">
+                    <span style={{ borderBottom: "1px dotted currentColor", cursor: "help" }}>
+                      EPOCH #{epochNumber}
+                    </span>
+                  </Tooltip>
+                  <span aria-hidden="true">·</span>
+                  <Tooltip title="Intents: standardized on-chain data queries (e.g., total supply, holder count, wash-activity check) routed to ranked miners.">
+                    <span style={{ borderBottom: "1px dotted currentColor", cursor: "help" }}>
+                      {totalIntents} INTENTS
+                    </span>
+                  </Tooltip>
+                </span>
+              ) : epochLoading ? (
+                <span>SYNCING TELEGRAPH NETWORK…</span>
+              ) : (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Tooltip title="Telegraph Protocol: decentralized marketplace of independent data miners paid per query via Ethereum Sepolia testnet escrow.">
+                    <span style={{ borderBottom: "1px dotted currentColor", cursor: "help" }}>
+                      TELEGRAPH NETWORK
+                    </span>
+                  </Tooltip>
+                  <span aria-hidden="true">·</span>
+                  <Tooltip title="Intents: standardized on-chain data queries routed to scored miners.">
+                    <span style={{ borderBottom: "1px dotted currentColor", cursor: "help" }}>
+                      {totalIntents} INTENTS
+                    </span>
+                  </Tooltip>
+                </span>
+              )}
             </span>
 
             <Title
@@ -92,7 +125,7 @@ export function HeroBanner({
                 maxWidth: 680,
               }}
             >
-              Auditable financial intelligence for on-chain protocols.
+              Verifiable financial audits for on-chain protocols.
             </Title>
 
             <Paragraph

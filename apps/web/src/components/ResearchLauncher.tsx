@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Alert, Drawer } from "antd";
-import { Check, Copy, Play, ShieldCheck, ArrowUpRight } from "lucide-react";
+import { Alert, Drawer, Tooltip } from "antd";
+import { BookOpen, Check, Copy, Play, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/icon-button-utils/button";
 import { MagicCard } from "@/registry/magicui/magic-card";
 import { VerificationBadge } from "./StatusBadge";
@@ -17,7 +17,10 @@ export interface ProtocolTarget {
   ticker: string;
   category: string;
   description: string;
+  tokenContractLabel: string;
   address: string;
+  protocolContractLabel: string;
+  protocolContractAddress: string;
   networkLabel: string;
   capUsd: string;
   logoUrl: string;
@@ -44,8 +47,13 @@ export interface ResearchLauncherProps {
   windowRange?: LookbackWindow;
   onWindowRangeChange?: (window: LookbackWindow) => void;
   maxJobBudgetUsd?: string;
+  telegraphLive?: boolean;
+  remainingAudits24h?: number;
+  dailyAuditLimit?: number;
   isLaunching?: boolean;
   errorMessage?: string | null;
+  methodologyOpen?: boolean;
+  onMethodologyOpenChange?: (open: boolean) => void;
   onLaunch?: (payload: LaunchPayload) => Promise<{ jobId?: string } | void> | void;
   onOpenJob?: (jobId: string) => void;
 }
@@ -58,7 +66,10 @@ const GOLDEN_PATH_PROTOCOLS: ProtocolTarget[] = [
     category: "DECENTRALIZED EXCHANGE (AMM)",
     description:
       "Concentrated-liquidity AMM with multiple fee tiers (0.01%, 0.05%, 0.30%, 1.00%) on Ethereum Mainnet.",
+    tokenContractLabel: "UNI Token (ERC-20)",
     address: "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
+    protocolContractLabel: "v3 Factory",
+    protocolContractAddress: "0x1F98431c8aD98523631AE4a59f267346ea31F984",
     networkLabel: "Mainnet (1)",
     capUsd: "$0.50 Cap",
     logoUrl: "/logos/uniswap.png",
@@ -70,7 +81,10 @@ const GOLDEN_PATH_PROTOCOLS: ProtocolTarget[] = [
     category: "DECENTRALIZED LENDING & BORROWING",
     description:
       "Non-custodial liquidity and lending protocol with upgradeable proxy contracts and reserve-factor protocol revenue.",
+    tokenContractLabel: "AAVE Token (ERC-20)",
     address: "0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9",
+    protocolContractLabel: "v3 Pool",
+    protocolContractAddress: "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2",
     networkLabel: "Mainnet (1)",
     capUsd: "$0.50 Cap",
     logoUrl: "/logos/aave.png",
@@ -94,33 +108,56 @@ const SAMPLE_CUSTOM_CONTRACTS = [
   },
 ];
 
+export const DATA_CLASSIFICATIONS = [
+  {
+    status: "VERIFIED" as const,
+    summary:
+      "Read directly from Ethereum Mainnet RPC via viem (ERC-20 totalSupply, decimals, proxy slots at a pinned block) or returned by a receipt-backed Telegraph miner.",
+  },
+  {
+    status: "REPORTED" as const,
+    summary:
+      "Sourced from public protocol aggregators (DefiLlama dailyFees/dailyRevenue, CoinGecko spot price and circulating supply). Never conflated with direct chain reads.",
+  },
+  {
+    status: "ESTIMATED" as const,
+    summary:
+      "Derived deterministically in decimal.js from upstream figures (take rate, growth deltas, annualized run-rates, P/F, P/S, FDV/Revenue, and confidence score).",
+  },
+  {
+    status: "UNAVAILABLE" as const,
+    summary:
+      "Missing or undisclosed upstream inputs (such as fee-paying addresses or unreported deductions). Always left blank — never coerced to zero or guessed.",
+  },
+] as const;
+
 export const SYSTEM_INVARIANTS = [
   {
     index: "01",
-    eyebrow: "STRICT NETWORK SEPARATION",
-    title: "Sepolia Escrow × Mainnet RO",
-    body: "Telegraph payments settle strictly on Ethereum Sepolia (11155111). Base Sepolia fallback is rejected in code. Supply & proxy audits read Ethereum Mainnet (1).",
+    eyebrow: "TESTNET SETTLEMENT × MAINNET READS",
+    title: "Strict Network Separation",
+    body: "Telegraph query fees settle exclusively on Ethereum Sepolia testnet (chainId 11155111). Base Sepolia fallback is rejected in code. Token supply & proxy audits read live Ethereum Mainnet (chainId 1) in read-only mode.",
     tag: "CHAIN_ID: 11155111 / 1",
   },
   {
     index: "02",
-    eyebrow: "BOUNDED AUTONOMY",
+    eyebrow: "BOUNDED SPEND GUARDRAILS",
     title: "SHA-256 Idempotent Spend Caps",
-    body: "Transactional Payment Controller enforces MAX_JOB_BUDGET_USD, rolling 24H limits, and releases reservations on failures with zero double-spend.",
+    body: "The backend Payment Controller enforces per-job ($0.50), rolling 24h platform ($5.00), and per-user daily limits, releasing reservations automatically on failed or timed-out queries.",
     tag: "MAX_JOB_BUDGET_USD = 0.50",
   },
   {
     index: "03",
     eyebrow: "ZERO FLOAT DRIFT",
     title: "Deterministic decimal.js Math",
-    body: "All fees, take rates, growth deltas, and 6/8/18-decimal token supplies are calculated deterministically; missing figures stay UNAVAILABLE.",
+    body: "All fees, take rates, valuation multiples, and 6/8/18-decimal token supplies are calculated in fixed-point decimal.js; missing upstream figures stay explicitly UNAVAILABLE.",
     tag: "PRECISION: FIXED-POINT",
   },
   {
     index: "04",
-    eyebrow: "TRUE CORROBORATION",
-    title: "Operator-Host Independence",
-    body: "Every EvidenceRecord tracks normalized operatorHost so two miners sharing infrastructure never inflate corroboration counts.",
+    eyebrow: "OPERATOR INDEPENDENCE",
+    title: "Unique Operator-Host Tracking",
+    body: "Every EvidenceRecord tracks the miner's normalized operatorHost so two miners sharing infrastructure are never counted as independent corroboration.",
     tag: "QUORUM: UNIQUE_HOST",
   },
 ] as const;
@@ -172,8 +209,13 @@ export default function ResearchLauncher({
   windowRange: controlledWindow,
   onWindowRangeChange,
   maxJobBudgetUsd = "0.50",
+  telegraphLive = false,
+  remainingAudits24h,
+  dailyAuditLimit,
   isLaunching: externalLaunching = false,
   errorMessage,
+  methodologyOpen: controlledMethodologyOpen,
+  onMethodologyOpenChange,
   onLaunch,
   onOpenJob,
 }: ResearchLauncherProps) {
@@ -186,7 +228,7 @@ export default function ResearchLauncher({
   const [customNetwork, setCustomNetwork] = useState<ResearchNetworkSlug>("ethereum-mainnet");
   const [customSlug, setCustomSlug] = useState<string>("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
+  const [internalDrawerOpen, setInternalDrawerOpen] = useState<boolean>(false);
   const [localLaunching, setLocalLaunching] = useState<boolean>(false);
   const [lastReceipt, setLastReceipt] = useState<{
     jobId: string;
@@ -194,6 +236,12 @@ export default function ResearchLauncher({
     window: LookbackWindow;
     timestamp: string;
   } | null>(null);
+
+  const isDrawerOpen = controlledMethodologyOpen ?? internalDrawerOpen;
+  const setIsDrawerOpen = (next: boolean) => {
+    if (controlledMethodologyOpen === undefined) setInternalDrawerOpen(next);
+    onMethodologyOpenChange?.(next);
+  };
 
   const mode = controlledMode ?? internalMode;
   const setMode = (next: LauncherMode) => {
@@ -342,13 +390,61 @@ export default function ResearchLauncher({
           {/* Command Header & Controls */}
           <div className="liq-rl-header">
             <div className="liq-rl-title-col">
-              <span className="liq-eyebrow">AUTONOMOUS RESEARCH LAUNCHER</span>
+              <span className="liq-eyebrow">ON-CHAIN AUDIT LAUNCHER</span>
               <h2 className="liq-rl-heading">
-                Select a Golden-Path Protocol or Audit Any EVM Contract
+                Select a Pre-Configured Protocol or Audit Any ERC-20 Contract
               </h2>
               <p className="liq-rl-sub">
-                Deterministic on-chain financial intelligence with bounded Sepolia settlement.
+                Direct read-only Ethereum Mainnet RPC checks paired with receipt-backed{" "}
+                <Tooltip title="Telegraph Protocol: decentralized marketplace of independent data miners paid per query via Ethereum Sepolia testnet escrow.">
+                  <span style={{ borderBottom: "1px dotted currentColor", cursor: "help" }}>
+                    Telegraph Protocol
+                  </span>
+                </Tooltip>{" "}
+                queries settled on Sepolia testnet.
               </p>
+              <div
+                className="liq-mono"
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: 10,
+                  marginTop: 10,
+                  fontSize: 11.5,
+                  color: "var(--liq-ink-muted)",
+                }}
+              >
+                <span>
+                  <strong style={{ color: "var(--ink)" }}>{GOLDEN_PATH_PROTOCOLS.length}</strong> Pre-Configured Protocols
+                </span>
+                <span aria-hidden="true">·</span>
+                <Tooltip
+                  title={
+                    telegraphLive
+                      ? "Live Ethereum Sepolia testnet escrow is active for paid Telegraph miner queries."
+                      : "Unpaid Probe Mode: checks live Telegraph HTTP 402 pricing without spending testnet USDC."
+                  }
+                >
+                  <span style={{ borderBottom: "1px dotted currentColor", cursor: "help" }}>
+                    Settlement:{" "}
+                    <strong style={{ color: telegraphLive ? "var(--green)" : "var(--ink)" }}>
+                      {telegraphLive ? "Live Sepolia Testnet" : "Unpaid Probe Mode"}
+                    </strong>
+                  </span>
+                </Tooltip>
+                {typeof remainingAudits24h === "number" && typeof dailyAuditLimit === "number" && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      24H Allowance:{" "}
+                      <strong style={{ color: remainingAudits24h === 0 ? "#dc2626" : "var(--green)" }}>
+                        {remainingAudits24h}/{dailyAuditLimit} audits left
+                      </strong>
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="liq-rl-controls">
@@ -356,22 +452,31 @@ export default function ResearchLauncher({
               <div role="tablist" aria-label="Target Mode" className="liq-rl-seg">
                 {(
                   [
-                    { id: "golden-path", label: "Golden-Path" },
-                    { id: "custom-evm", label: "Custom EVM" },
+                    {
+                      id: "golden-path",
+                      label: "Pre-Configured",
+                      tip: "Uniswap v3 & Aave v3 with verified Mainnet ERC-20 token contracts, core protocol contracts, and DefiLlama fee slugs.",
+                    },
+                    {
+                      id: "custom-evm",
+                      label: "Custom ERC-20",
+                      tip: "Audit any ERC-20 token contract on Ethereum Mainnet, Arbitrum One, or Polygon PoS.",
+                    },
                   ] as const
                 ).map((tab) => {
                   const active = mode === tab.id;
                   return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setMode(tab.id)}
-                      className={`liq-rl-seg-btn ${active ? "is-active" : ""}`}
-                    >
-                      {tab.label}
-                    </button>
+                    <Tooltip key={tab.id} title={tab.tip}>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setMode(tab.id)}
+                        className={`liq-rl-seg-btn ${active ? "is-active" : ""}`}
+                      >
+                        {tab.label}
+                      </button>
+                    </Tooltip>
                   );
                 })}
               </div>
@@ -395,15 +500,17 @@ export default function ResearchLauncher({
                 })}
               </div>
 
-              {/* Invariants Drawer Trigger */}
-              <button
-                type="button"
-                className="liq-rl-invariants-btn"
-                onClick={() => setIsDrawerOpen(true)}
-              >
-                <ShieldCheck size={13.5} />
-                <span>Invariants</span>
-              </button>
+              {/* Methodology & Guardrails Drawer Trigger */}
+              <Tooltip title="Read how metrics are verified, reported, or marked UNAVAILABLE, plus the hard spend caps enforced on every audit.">
+                <button
+                  type="button"
+                  className="liq-rl-invariants-btn"
+                  onClick={() => setIsDrawerOpen(true)}
+                >
+                  <BookOpen size={13.5} />
+                  <span>Methodology</span>
+                </button>
+              </Tooltip>
             </div>
           </div>
 
@@ -451,17 +558,63 @@ export default function ResearchLauncher({
 
                         <p className="liq-rl-proto-desc">{proto.description}</p>
 
-                        <div className="liq-rl-addr-row">
-                          <code className="liq-rl-addr liq-mono">{proto.address}</code>
-                          <button
-                            type="button"
-                            className="liq-rl-copy-btn"
-                            aria-label={`Copy ${proto.name} contract address`}
-                            onClick={(e) => void handleCopy(e, proto.id, proto.address)}
+                        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                          <div className="liq-rl-addr-row">
+                            <span
+                              className="liq-mono"
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 600,
+                                textTransform: "uppercase",
+                                letterSpacing: "0.04em",
+                                color: "var(--liq-ink-muted)",
+                                flexShrink: 0,
+                              }}
+                            >
+                              {proto.tokenContractLabel}
+                            </span>
+                            <code className="liq-rl-addr liq-mono">{proto.address}</code>
+                            <button
+                              type="button"
+                              className="liq-rl-copy-btn"
+                              aria-label={`Copy ${proto.tokenContractLabel} address`}
+                              onClick={(e) => void handleCopy(e, `${proto.id}-token`, proto.address)}
+                            >
+                              {copiedId === `${proto.id}-token` ? <Check size={12.5} /> : <Copy size={12.5} />}
+                              <span>{copiedId === `${proto.id}-token` ? "Copied" : "Copy"}</span>
+                            </button>
+                          </div>
+                          <div
+                            className="liq-mono"
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 8,
+                              fontSize: 11,
+                              color: "var(--liq-ink-muted)",
+                              paddingInline: 4,
+                            }}
                           >
-                            {copiedId === proto.id ? <Check size={12.5} /> : <Copy size={12.5} />}
-                            <span>{copiedId === proto.id ? "Copied" : "Copy"}</span>
-                          </button>
+                            <span>
+                              Core Protocol ({proto.protocolContractLabel}):{" "}
+                              <code style={{ color: "var(--ink)" }}>
+                                {proto.protocolContractAddress.slice(0, 8)}…{proto.protocolContractAddress.slice(-6)}
+                              </code>
+                            </span>
+                            <button
+                              type="button"
+                              className="liq-rl-copy-btn"
+                              style={{ padding: "1px 6px", fontSize: 10.5 }}
+                              aria-label={`Copy ${proto.protocolContractLabel} address`}
+                              onClick={(e) =>
+                                void handleCopy(e, `${proto.id}-core`, proto.protocolContractAddress)
+                              }
+                            >
+                              {copiedId === `${proto.id}-core` ? <Check size={11} /> : <Copy size={11} />}
+                              <span>{copiedId === `${proto.id}-core` ? "Copied" : "Copy"}</span>
+                            </button>
+                          </div>
                         </div>
 
                         <div className="liq-rl-proto-foot">
@@ -664,40 +817,61 @@ export default function ResearchLauncher({
         </div>
       </MagicCard>
 
-      {/* Slide-Over System Invariants & Guardrails Drawer (Esc to close) */}
+      {/* Slide-Over Audit Methodology & Guardrails Drawer (Esc to close) */}
       <Drawer
         open={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         title={
           <div>
-            <div className="liq-eyebrow">SYSTEM INVARIANTS &amp; EXECUTION GUARDRAILS</div>
+            <div className="liq-eyebrow">METHODOLOGY &amp; AUDIT GUARDRAILS</div>
             <div style={{ fontSize: 15, fontWeight: 600, marginTop: 2 }}>
-              LedgerIQ Bounded Autonomy Contract
+              How LedgerIQ Verifies &amp; Classifies Data
             </div>
           </div>
         }
-        width={440}
+        width={460}
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {SYSTEM_INVARIANTS.map((inv) => (
-            <div key={inv.index} className="liq-rl-drawer-item">
-              <div className="liq-rl-inv-head">
-                <span className="liq-rl-inv-num liq-mono">{inv.index}</span>
-                <span className="liq-eyebrow" style={{ fontSize: 10 }}>
-                  {inv.eyebrow}
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="liq-eyebrow" style={{ fontSize: 10.5 }}>
+              DATA CLASSIFICATION STANDARD
+            </div>
+            {DATA_CLASSIFICATIONS.map((item) => (
+              <div key={item.status} className="liq-rl-drawer-item" style={{ padding: "10px 12px" }}>
+                <div style={{ marginBottom: 5 }}>
+                  <VerificationBadge status={item.status} />
+                </div>
+                <p className="liq-rl-inv-body" style={{ margin: 0 }}>
+                  {item.summary}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="liq-eyebrow" style={{ fontSize: 10.5 }}>
+              ENFORCED EXECUTION RULES (INVARIANTS)
+            </div>
+            {SYSTEM_INVARIANTS.map((inv) => (
+              <div key={inv.index} className="liq-rl-drawer-item">
+                <div className="liq-rl-inv-head">
+                  <span className="liq-rl-inv-num liq-mono">{inv.index}</span>
+                  <span className="liq-eyebrow" style={{ fontSize: 10 }}>
+                    {inv.eyebrow}
+                  </span>
+                </div>
+                <div className="liq-rl-inv-title" style={{ marginTop: 6 }}>
+                  {inv.title}
+                </div>
+                <p className="liq-rl-inv-body" style={{ marginTop: 4 }}>
+                  {inv.body}
+                </p>
+                <span className="liq-rl-inv-tag liq-mono" style={{ marginTop: 8 }}>
+                  {inv.tag}
                 </span>
               </div>
-              <div className="liq-rl-inv-title" style={{ marginTop: 6 }}>
-                {inv.title}
-              </div>
-              <p className="liq-rl-inv-body" style={{ marginTop: 4 }}>
-                {inv.body}
-              </p>
-              <span className="liq-rl-inv-tag liq-mono" style={{ marginTop: 8 }}>
-                {inv.tag}
-              </span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </Drawer>
     </div>

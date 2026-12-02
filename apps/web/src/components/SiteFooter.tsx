@@ -15,9 +15,10 @@ export interface SiteFooterProps {
   mode: "light" | "dark";
   onToggleMode: () => void;
   onNavigate: (section: FooterNavSection) => void;
+  onOpenMethodology?: () => void;
 }
 
-export function SiteFooter({ mode, onToggleMode, onNavigate }: SiteFooterProps) {
+export function SiteFooter({ mode, onToggleMode, onNavigate, onOpenMethodology }: SiteFooterProps) {
   return (
     <footer className="liq-footer" data-slot="site-footer">
       <div className="liq-footer-minimal">
@@ -57,8 +58,13 @@ export function SiteFooter({ mode, onToggleMode, onNavigate }: SiteFooterProps) 
             <button type="button" className="liq-footer-link" onClick={() => onNavigate("settings")}>
               Settings
             </button>
+            {onOpenMethodology && (
+              <button type="button" className="liq-footer-link" onClick={onOpenMethodology}>
+                Methodology
+              </button>
+            )}
             <a
-              href="https://github.com/rimurutempestxv/veriledger-crypto-intel"
+              href="https://github.com/rimurutempestxv/legderIQ"
               target="_blank"
               rel="noopener noreferrer"
               className="liq-footer-link"
@@ -72,7 +78,7 @@ export function SiteFooter({ mode, onToggleMode, onNavigate }: SiteFooterProps) 
           <div className="liq-footer-right">
             <span className="liq-footer-net liq-mono">
               <span className="liq-emerald-dot" />
-              <span>Sepolia · Mainnet RO</span>
+              <span>Sepolia Testnet · Mainnet RO</span>
             </span>
             <IconButton
               variant="outline"
@@ -88,7 +94,7 @@ export function SiteFooter({ mode, onToggleMode, onNavigate }: SiteFooterProps) 
         <div className="liq-footer-bottom-minimal">
           <span className="liq-footer-copy">© {new Date().getFullYear()} LedgerIQ</span>
           <span className="liq-footer-disclosure liq-mono">
-            Read-Only Mainnet · Informational Only
+            Sepolia Testnet Settlement · Read-Only Mainnet · Informational Only
           </span>
         </div>
       </div>
