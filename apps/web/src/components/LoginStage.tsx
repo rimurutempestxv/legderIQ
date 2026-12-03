@@ -23,41 +23,9 @@ interface LoginStageProps {
   onAuthenticated: (auth: AuthMeResponse) => void;
 }
 
-function GoogleIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.08 7.94-2.91l-3.88-3c-1.08.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09A12 12 0 0 0 12 24z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.63H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.37l3.99-3.09z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.63l3.99 3.09C6.23 6.86 8.88 4.75 12 4.75z"
-      />
-    </svg>
-  );
-}
-
-function GitHubIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
-    </svg>
-  );
-}
-
 export function LoginStage({
   dailyResearchLimit = 3,
   dailyAskLimit = 15,
-  providers,
   onAuthenticated,
 }: LoginStageProps) {
   const { mode, toggleMode } = useLedgerTheme();
@@ -111,7 +79,7 @@ export function LoginStage({
     setError(null);
     const eth = (window as unknown as { ethereum?: EthereumProvider }).ethereum;
     if (!eth) {
-      setError("No EVM wallet detected. Install MetaMask, Rabby, or Coinbase Wallet — or sign in with Google, GitHub, email, or Guest Reviewer.");
+      setError("No EVM wallet detected. Install MetaMask, Rabby, or Coinbase Wallet — or sign in with email or Guest Reviewer.");
       return;
     }
 
@@ -149,11 +117,6 @@ export function LoginStage({
     } finally {
       setWalletLoading(false);
     }
-  };
-
-  const handleOAuth = (provider: "google" | "github") => {
-    setError(null);
-    window.location.href = apiClient.getOAuthStartUrl(provider);
   };
 
   const handleGuestReviewer = async () => {
@@ -234,15 +197,11 @@ export function LoginStage({
               }}
             >
               <div style={{ marginBottom: 20 }}>
-                <span className="liq-emerald-pill" style={{ marginBottom: 12, display: "inline-flex" }}>
-                  <span className="liq-emerald-dot" />
-                  <span>VERIFIABLE AUDIT ACCESS · 24H QUOTA GUARDED</span>
-                </span>
                 <Title level={3} style={{ margin: "0 0 6px", letterSpacing: "-0.03em" }}>
                   {tab === "login" ? "Sign in to LedgerIQ" : "Create your analyst account"}
                 </Title>
                 <Paragraph type="secondary" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>
-                  Sign in with your EVM wallet, Google, GitHub, or email to run Mainnet audits and Telegraph safety checks.
+                  Connect a wallet or sign in with email to run Mainnet audits and Telegraph safety checks.
                 </Paragraph>
               </div>
 
@@ -255,8 +214,8 @@ export function LoginStage({
                 />
               )}
 
-              {/* Web3 Wallet + Google + GitHub Auth Controls */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {/* Web3 Wallet Sign-In Only */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <Button
                   type="button"
                   variant="accent"
@@ -268,42 +227,12 @@ export function LoginStage({
                   <Wallet size={15} />
                   <span>{walletLoading ? "Waiting for wallet signature…" : "Connect Wallet (MetaMask / EVM)"}</span>
                 </Button>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="default"
-                    disabled={anyBusy}
-                    onClick={() => handleOAuth("google")}
-                    style={{ width: "100%", justifyContent: "center" }}
-                    title={
-                      providers?.google
-                        ? "Continue with Google"
-                        : "Requires GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in Vercel"
-                    }
-                  >
-                    <GoogleIcon />
-                    <span>Google</span>
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="default"
-                    disabled={anyBusy}
-                    onClick={() => handleOAuth("github")}
-                    style={{ width: "100%", justifyContent: "center" }}
-                    title={
-                      providers?.github
-                        ? "Continue with GitHub"
-                        : "Requires GITHUB_CLIENT_ID & GITHUB_CLIENT_SECRET in Vercel"
-                    }
-                  >
-                    <GitHubIcon />
-                    <span>GitHub</span>
-                  </Button>
-                </div>
+                <Text
+                  type="secondary"
+                  style={{ fontSize: 11.5, textAlign: "center", display: "block" }}
+                >
+                  Use a test wallet (not your main wallet) — read-only signature, zero gas.
+                </Text>
               </div>
 
               {/* Divider */}
