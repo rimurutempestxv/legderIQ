@@ -72,8 +72,8 @@ function KineticArrowRing({
       className={isCw ? "liq-orbit-cw" : "liq-orbit-ccw"}
       style={{ animationDuration: `${durationSec}s` }}
     >
-      {/* Symmetric invisible bounding ring guarantees exact center rotation in all browsers */}
-      <circle cx={0} cy={0} r={radius + 6} fill="none" stroke="transparent" strokeWidth={0.5} />
+      {/* Symmetric transparent-filled circle locks fill-box pivot to exact (0, 0) in every browser */}
+      <circle cx={0} cy={0} r={radius + 10} fill="transparent" stroke="none" />
       {dashedTrack && (
         <circle
           cx={0}
@@ -123,42 +123,42 @@ function HeroKineticArrows() {
         className="liq-hero-orbits-svg"
         focusable="false"
       >
-        {/* Center Grand Concentric Orbital Arrows (opposing CW & CCW layers) */}
+        {/* Center Grand Concentric Orbital Arrows (dead-center at 600,230; opposing CW / CCW / CW) */}
         <g transform="translate(600, 230)">
           <KineticArrowRing
-            radius={360}
+            radius={206}
             direction="cw"
-            durationSec={44}
-            arcDeg={78}
-            count={3}
+            durationSec={38}
+            arcDeg={96}
+            count={2}
             dashedTrack
-            initialAngle={18}
-            strokeWidth={1.35}
+            initialAngle={0}
+            strokeWidth={1.45}
           />
           <KineticArrowRing
-            radius={288}
+            radius={154}
             direction="ccw"
-            durationSec={32}
-            arcDeg={88}
+            durationSec={26}
+            arcDeg={104}
             count={2}
             accent
             dashedTrack
-            initialAngle={45}
+            initialAngle={90}
             strokeWidth={1.55}
           />
           <KineticArrowRing
-            radius={214}
+            radius={102}
             direction="cw"
-            durationSec={24}
-            arcDeg={70}
+            durationSec={19}
+            arcDeg={86}
             count={2}
-            initialAngle={115}
-            strokeWidth={1.25}
+            initialAngle={45}
+            strokeWidth={1.3}
           />
         </g>
 
         {/* Left Flank Kinetic Compass (Outer CW + Inner CCW) */}
-        <g transform="translate(150, 210)">
+        <g transform="translate(155, 230)">
           <KineticArrowRing
             radius={116}
             direction="cw"
@@ -183,22 +183,22 @@ function HeroKineticArrows() {
         </g>
 
         {/* Right Flank Kinetic Compass (Outer CCW + Inner CW) */}
-        <g transform="translate(1050, 245)">
+        <g transform="translate(1045, 230)">
           <KineticArrowRing
-            radius={124}
+            radius={116}
             direction="ccw"
-            durationSec={26}
-            arcDeg={102}
+            durationSec={24}
+            arcDeg={105}
             count={2}
             dashedTrack
-            initialAngle={60}
+            initialAngle={65}
             strokeWidth={1.45}
           />
           <KineticArrowRing
-            radius={78}
+            radius={72}
             direction="cw"
             durationSec={16}
-            arcDeg={114}
+            arcDeg={112}
             count={2}
             accent
             initialAngle={15}
