@@ -328,6 +328,29 @@ export interface ReportResponse {
   };
 }
 
+function extractApiErrorMessage(data: unknown, status: number, rawText: string): string {
+  if (data && typeof data === "object") {
+    const obj = data as Record<string, unknown>;
+    if (typeof obj.error === "string" && obj.error.trim()) return obj.error.trim();
+    if (obj.error && typeof obj.error === "object") {
+      const errObj = obj.error as Record<string, unknown>;
+      if (typeof errObj.message === "string" && errObj.message.trim()) return errObj.message.trim();
+      if (typeof errObj.code === "string" && errObj.code.trim()) return `Service error (${errObj.code.trim()})`;
+    }
+    if (typeof obj.message === "string" && obj.message.trim()) return obj.message.trim();
+  }
+  if (status === 504) {
+    return "The request timed out while waiting on live data providers. Please try again.";
+  }
+  if (status === 502 || status === 503) {
+    return "A live upstream provider is temporarily busy. Please try again in a moment.";
+  }
+  if (rawText && !rawText.trim().startsWith("<") && rawText.trim().length < 220) {
+    return rawText.trim();
+  }
+  return `API request failed (${status})`;
+}
+
 async function fetchApi<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
@@ -339,9 +362,16 @@ async function fetchApi<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: unknown = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = {};
+    }
+  }
   if (!res.ok) {
-    throw new Error(data.error || `API request failed (${res.status})`);
+    throw new Error(extractApiErrorMessage(data, res.status, text));
   }
   return data as T;
 }

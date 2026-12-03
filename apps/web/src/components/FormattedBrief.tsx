@@ -84,7 +84,8 @@ function splitTableRow(line: string): string[] {
 }
 
 export function FormattedBrief({ content }: { content: string }) {
-  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const safeContent = typeof content === "string" ? content : "";
+  const lines = safeContent.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
   let blockKey = 0;

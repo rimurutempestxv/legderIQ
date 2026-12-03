@@ -403,6 +403,7 @@ export class LedgerIqAnalystService {
   private readonly apiKey?: string;
   private readonly model: string;
   private readonly toolkit?: CryptoToolkitService;
+  private readonly modelCooldownUntil = new Map<string, number>();
 
   constructor(
     private readonly registry: ProtocolRegistry,
@@ -632,8 +633,20 @@ export class LedgerIqAnalystService {
       });
     };
 
+    const toolResultCache = new Map<string, unknown>();
+
     const executeNamedTool = async (name: string, args: Record<string, unknown>) => {
+      const cacheKey = `${name}:${JSON.stringify(args)}`;
+      if (toolResultCache.has(cacheKey)) {
+        return toolResultCache.get(cacheKey);
+      }
+
       toolsUsed.push(name);
+      const storeAndReturn = <T,>(val: T): T => {
+        toolResultCache.set(cacheKey, val);
+        return val;
+      };
+
       if (name === "get_protocol_financials") {
         const slug = String(args.protocolSlug ?? "uniswap-v3");
         const { snapshot, highlights: h, citations: c } = await this.fetchProtocolSnapshot(slug);
@@ -646,7 +659,7 @@ export class LedgerIqAnalystService {
             windowDays: 30,
           };
         }
-        return snapshot;
+        return storeAndReturn(snapshot);
       }
 
       if (name === "inspect_evm_token") {
@@ -660,7 +673,7 @@ export class LedgerIqAnalystService {
           label: `Audit ${result.symbol ?? "Contract"} in Launcher`,
           windowDays: 30,
         };
-        return result;
+        return storeAndReturn(result);
       }
 
       if (name === "compare_protocols") {
@@ -677,7 +690,7 @@ export class LedgerIqAnalystService {
           label: "Run Full Uniswap v3 Audit",
           windowDays: 30,
         };
-        return settled.map((s) => s.snapshot);
+        return storeAndReturn(settled.map((s) => s.snapshot));
       }
 
       if (name === "screen_wallet_sanctions") {
@@ -688,7 +701,7 @@ export class LedgerIqAnalystService {
         const mapped = mapToolkitResultToBrief(res);
         highlights.push(...mapped.highlights);
         citations.push(...mapped.citations);
-        return mapped.summary;
+        return storeAndReturn(mapped.summary);
       }
 
       if (name === "detect_wallet_fraud") {
@@ -699,7 +712,7 @@ export class LedgerIqAnalystService {
         const mapped = mapToolkitResultToBrief(res);
         highlights.push(...mapped.highlights);
         citations.push(...mapped.citations);
-        return mapped.summary;
+        return storeAndReturn(mapped.summary);
       }
 
       if (name === "explain_onchain_tx") {
@@ -713,7 +726,7 @@ export class LedgerIqAnalystService {
         const mapped = mapToolkitResultToBrief(res);
         highlights.push(...mapped.highlights);
         citations.push(...mapped.citations);
-        return mapped.summary;
+        return storeAndReturn(mapped.summary);
       }
 
       if (name === "check_live_gas_prices") {
@@ -723,21 +736,32 @@ export class LedgerIqAnalystService {
         const mapped = mapToolkitResultToBrief(res);
         highlights.push(...mapped.highlights);
         citations.push(...mapped.citations);
-        return mapped.summary;
+        return storeAndReturn(mapped.summary);
       }
 
       return { error: `Unknown tool: ${name}` };
     };
 
     // -------------------------------------------------------------------------
-    // MODE A: LIVE GEMINI 4 HYDROGEN (Interactions API + Function Calling)
+    // MODE A: LIVE GEMINI (Fast-Fail Interactions API + Cooldown Circuit Breaker)
     // -------------------------------------------------------------------------
     let geminiErrorMsg: string | undefined;
     if (this.apiKey) {
-      const candidateModels = [...new Set([this.model, "gemini-4-hydrogen", "gemini-3.5-flash-lite"])];
+      const now = Date.now();
+      const baseModels = [...new Set([this.model, "gemini-4-hydrogen", "gemini-3.5-flash-lite"])];
+      // Put models NOT currently in 503/429 cooldown first so users never wait on a hot 503 spike
+      const readyModels = baseModels.filter((m) => (this.modelCooldownUntil.get(m) ?? 0) <= now);
+      const cooledModels = baseModels.filter((m) => (this.modelCooldownUntil.get(m) ?? 0) > now);
+      const candidateModels = [...readyModels, ...cooledModels];
+
       const ai = new GoogleGenAI({ apiKey: this.apiKey });
+      const overallDeadlineMs = now + 38_000;
 
       for (const candidateModel of candidateModels) {
+        if (Date.now() > overallDeadlineMs) {
+          geminiErrorMsg = "Gemini latency budget exceeded; returning deterministic live brief.";
+          break;
+        }
         try {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           let input: any = cleanQuestion;
@@ -745,14 +769,30 @@ export class LedgerIqAnalystService {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           let interaction: any;
 
-          for (let turn = 0; turn < 4; turn++) {
-            interaction = await ai.interactions.create({
-              model: candidateModel,
-              system_instruction: SYSTEM_INSTRUCTION,
-              input,
-              tools: ANALYST_TOOLS,
-              ...(previousId ? { previous_interaction_id: previousId } : {}),
-            });
+          for (let turn = 0; turn < 3; turn++) {
+            const remainingMs = overallDeadlineMs - Date.now();
+            if (remainingMs < 3_000) {
+              throw new Error(`Exceeded overall latency budget (${candidateModel})`);
+            }
+            const perCallTimeoutMs = Math.min(
+              remainingMs - 1_000,
+              candidateModel === "gemini-4-hydrogen" ? 8_000 : 12_000,
+            );
+
+            interaction = await ai.interactions.create(
+              {
+                model: candidateModel,
+                system_instruction: SYSTEM_INSTRUCTION,
+                input,
+                tools: ANALYST_TOOLS,
+                ...(previousId ? { previous_interaction_id: previousId } : {}),
+              },
+              {
+                timeout_ms: perCallTimeoutMs,
+                retries: { strategy: "none" },
+                retry_codes: [],
+              },
+            );
 
             const steps = Array.isArray(interaction?.steps) ? interaction.steps : [];
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -802,6 +842,7 @@ export class LedgerIqAnalystService {
           }
 
           if (outputText) {
+            this.modelCooldownUntil.delete(candidateModel);
             return {
               question: cleanQuestion,
               mode: "gemini_4_grounded",
@@ -817,6 +858,10 @@ export class LedgerIqAnalystService {
           geminiErrorMsg = `Model ${candidateModel} returned empty output_text (status=${String(interaction?.status ?? "unknown")}).`;
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
+          if (/\b(503|429|timeout|timed out|high demand|rate limit)\b/i.test(msg)) {
+            // Put busy/rate-limited model on 2-minute cooldown so subsequent questions stay fast
+            this.modelCooldownUntil.set(candidateModel, Date.now() + 120_000);
+          }
           geminiErrorMsg = `${candidateModel}: ${msg.replace(/AIza[0-9A-Za-z_-]+/g, "[REDACTED]").slice(0, 260)}`;
           console.error("[LedgerIqAnalystService] Gemini Interactions call failed:", geminiErrorMsg);
         }

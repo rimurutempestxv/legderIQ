@@ -122,7 +122,7 @@ export class CryptoToolkitService {
     const dryRun = !hasCreds;
     const candidates = dryRun ? [undefined] : await this.pickFastMiners(args.intentId, args.demotePattern);
     const isServerless = process.env.VERCEL === "1" || process.env.SERVERLESS_SYNC_JOBS === "true";
-    const timeoutMs = isServerless && candidates.length > 1 ? 18_000 : isServerless ? 32_000 : 45_000;
+    const timeoutMs = isServerless && candidates.length > 1 ? 11_000 : isServerless ? 20_000 : 45_000;
 
     let lastExec: TelegraphAskExecutionResult | null = null;
     let lastMiner: string | null = null;
