@@ -48,6 +48,7 @@ export interface AnalystResponse {
   citations: AnalystCitation[];
   toolsUsed: string[];
   suggestedAudit?: AnalystSuggestedAudit;
+  fallbackReason?: string;
   answeredAt: string;
 }
 
@@ -452,80 +453,105 @@ export class LedgerIqAnalystService {
     // -------------------------------------------------------------------------
     // MODE A: LIVE GEMINI 4 HYDROGEN (Interactions API + Function Calling)
     // -------------------------------------------------------------------------
+    let geminiErrorMsg: string | undefined;
     if (this.apiKey) {
-      try {
-        const ai = new GoogleGenAI({ apiKey: this.apiKey });
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let input: any = cleanQuestion;
-        let previousId: string | undefined;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let interaction: any;
+      const candidateModels = [...new Set([this.model, "gemini-4-hydrogen", "gemini-3.5-flash-lite"])];
+      const ai = new GoogleGenAI({ apiKey: this.apiKey });
 
-        for (let turn = 0; turn < 4; turn++) {
-          interaction = await ai.interactions.create({
-            model: this.model,
-            system_instruction: SYSTEM_INSTRUCTION,
-            input,
-            tools: ANALYST_TOOLS,
-            ...(previousId ? { previous_interaction_id: previousId } : {}),
-          });
+      for (const candidateModel of candidateModels) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          let input: any = cleanQuestion;
+          let previousId: string | undefined;
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          let interaction: any;
 
-          const steps = Array.isArray(interaction?.steps) ? interaction.steps : [];
-          const functionResults: Array<{
-            type: "function_result";
-            name: string;
-            call_id: string;
-            result: Array<{ type: "text"; text: string }>;
-          }> = [];
+          for (let turn = 0; turn < 4; turn++) {
+            interaction = await ai.interactions.create({
+              model: candidateModel,
+              system_instruction: SYSTEM_INSTRUCTION,
+              input,
+              tools: ANALYST_TOOLS,
+              ...(previousId ? { previous_interaction_id: previousId } : {}),
+            });
 
-          for (const step of steps) {
-            if (step?.type === "function_call" && step.name && step.id) {
-              const args =
-                step.arguments && typeof step.arguments === "object"
-                  ? (step.arguments as Record<string, unknown>)
-                  : {};
-              const toolOutput = await executeNamedTool(String(step.name), args).catch(
-                (err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }),
-              );
-              functionResults.push({
-                type: "function_result",
-                name: String(step.name),
-                call_id: String(step.id),
-                result: [{ type: "text", text: JSON.stringify(toolOutput) }],
-              });
+            const steps = Array.isArray(interaction?.steps) ? interaction.steps : [];
+            const functionResults: Array<{
+              type: "function_result";
+              name: string;
+              call_id: string;
+              result: string;
+            }> = [];
+
+            for (const step of steps) {
+              if (step?.type === "function_call" && step.name && step.id) {
+                const args =
+                  step.arguments && typeof step.arguments === "object"
+                    ? (step.arguments as Record<string, unknown>)
+                    : {};
+                const toolOutput = await executeNamedTool(String(step.name), args).catch(
+                  (err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }),
+                );
+                functionResults.push({
+                  type: "function_result",
+                  name: String(step.name),
+                  call_id: String(step.id),
+                  result: JSON.stringify(toolOutput),
+                });
+              }
             }
+
+            if (functionResults.length === 0) break;
+            input = functionResults;
+            previousId = typeof interaction?.id === "string" ? interaction.id : undefined;
           }
 
-          if (functionResults.length === 0) break;
-          input = functionResults;
-          previousId = typeof interaction?.id === "string" ? interaction.id : undefined;
-        }
+          let outputText =
+            typeof interaction?.output_text === "string" ? interaction.output_text.trim() : "";
 
-        const outputText =
-          typeof interaction?.output_text === "string" ? interaction.output_text.trim() : "";
+          if (!outputText && Array.isArray(interaction?.steps)) {
+            const textParts: string[] = [];
+            for (const step of interaction.steps) {
+              if (step?.type === "text" && typeof step.text === "string") {
+                textParts.push(step.text);
+              } else if (step?.type === "model_output" && Array.isArray(step.content)) {
+                for (const part of step.content) {
+                  if (part?.type === "text" && typeof part.text === "string") {
+                    textParts.push(part.text);
+                  }
+                }
+              }
+            }
+            outputText = textParts.join("\n").trim();
+          }
 
-        if (outputText) {
-          return {
-            question: cleanQuestion,
-            mode: "gemini_4_grounded",
-            model: this.model,
-            answer: outputText,
-            highlights: highlights.slice(0, 6),
-            citations: dedupeCitations(citations),
-            toolsUsed,
-            suggestedAudit,
-            answeredAt: new Date().toISOString(),
-          };
+          if (outputText) {
+            return {
+              question: cleanQuestion,
+              mode: "gemini_4_grounded",
+              model: candidateModel,
+              answer: outputText,
+              highlights: highlights.slice(0, 6),
+              citations: dedupeCitations(citations),
+              toolsUsed,
+              suggestedAudit,
+              answeredAt: new Date().toISOString(),
+            };
+          }
+          geminiErrorMsg = `Model ${candidateModel} returned empty output_text (status=${String(interaction?.status ?? "unknown")}).`;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          geminiErrorMsg = `${candidateModel}: ${msg.replace(/AIza[0-9A-Za-z_-]+/g, "[REDACTED]").slice(0, 260)}`;
+          console.error("[LedgerIqAnalystService] Gemini Interactions call failed:", geminiErrorMsg);
         }
-      } catch {
-        // Fall through cleanly to deterministic live data brief if Gemini API call fails
       }
     }
 
     // -------------------------------------------------------------------------
     // MODE B: DETERMINISTIC LIVE DATA BRIEF (Zero-Hallucination Live Fallback)
     // -------------------------------------------------------------------------
-    return this.buildDeterministicAnswer(cleanQuestion, dedupeCitations);
+    const fallback = await this.buildDeterministicAnswer(cleanQuestion, dedupeCitations);
+    return geminiErrorMsg ? { ...fallback, fallbackReason: geminiErrorMsg } : fallback;
   }
 
   private async buildDeterministicAnswer(
