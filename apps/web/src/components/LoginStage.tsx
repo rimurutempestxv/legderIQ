@@ -10,7 +10,7 @@ import { MagicCard } from "@/registry/magicui/magic-card";
 import { apiClient, type AuthMeResponse, type AuthProvidersDto } from "@/lib/api";
 import { useLedgerTheme } from "./Providers";
 
-const { Paragraph, Text, Title } = Typography;
+const { Text, Title } = Typography;
 
 interface EthereumProvider {
   request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
@@ -170,13 +170,10 @@ export function LoginStage({
                 border: `1px solid ${isDark ? "rgba(255,255,255,0.09)" : "rgba(20,20,19,0.08)"}`,
               }}
             >
-              <div style={{ marginBottom: 22 }}>
-                <Title level={3} style={{ margin: "0 0 6px", letterSpacing: "-0.03em" }}>
+              <div style={{ marginBottom: 22, textAlign: "center" }}>
+                <Title level={3} style={{ margin: 0, letterSpacing: "-0.03em" }}>
                   Connect to LedgerIQ
                 </Title>
-                <Paragraph type="secondary" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>
-                  Connect a wallet to run Mainnet supply &amp; fee audits and live Telegraph safety checks.
-                </Paragraph>
               </div>
 
               {error && (
