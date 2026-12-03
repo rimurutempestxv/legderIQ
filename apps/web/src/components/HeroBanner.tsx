@@ -30,6 +30,187 @@ const TOOL_LABELS: Record<string, string> = {
   check_live_gas_prices: "Live Gas Checker",
 };
 
+interface KineticRingProps {
+  radius: number;
+  direction: "cw" | "ccw";
+  durationSec: number;
+  arcDeg?: number;
+  count?: 2 | 3;
+  accent?: boolean;
+  dashedTrack?: boolean;
+  initialAngle?: number;
+  strokeWidth?: number;
+}
+
+function KineticArrowRing({
+  radius,
+  direction,
+  durationSec,
+  arcDeg = 96,
+  count = 2,
+  accent = false,
+  dashedTrack = false,
+  initialAngle = 0,
+  strokeWidth = 1.4,
+}: KineticRingProps) {
+  const isCw = direction === "cw";
+  const startDeg = isCw ? -90 - arcDeg : -90 + arcDeg;
+  const startRad = (startDeg * Math.PI) / 180;
+  const x1 = Number((radius * Math.cos(startRad)).toFixed(2));
+  const y1 = Number((radius * Math.sin(startRad)).toFixed(2));
+  const largeArc = arcDeg > 180 ? 1 : 0;
+  const sweepFlag = isCw ? 1 : 0;
+  const arcPath = `M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} ${sweepFlag} 0 ${-radius}`;
+  const arrowPath = isCw
+    ? `M -8 ${-radius - 4.5} L 2.5 ${-radius} L -8 ${-radius + 4.5}`
+    : `M 8 ${-radius - 4.5} L -2.5 ${-radius} L 8 ${-radius + 4.5}`;
+  const stepDeg = 360 / count;
+  const angles = Array.from({ length: count }, (_, idx) => initialAngle + idx * stepDeg);
+
+  return (
+    <g
+      className={isCw ? "liq-orbit-cw" : "liq-orbit-ccw"}
+      style={{ animationDuration: `${durationSec}s` }}
+    >
+      {/* Symmetric invisible bounding ring guarantees exact center rotation in all browsers */}
+      <circle cx={0} cy={0} r={radius + 6} fill="none" stroke="transparent" strokeWidth={0.5} />
+      {dashedTrack && (
+        <circle
+          cx={0}
+          cy={0}
+          r={radius}
+          fill="none"
+          className={accent ? "liq-orbit-track-accent" : "liq-orbit-track"}
+          strokeWidth={1}
+          strokeDasharray="3 9"
+        />
+      )}
+      {angles.map((deg) => (
+        <g key={deg} transform={`rotate(${deg})`}>
+          <path
+            d={arcPath}
+            fill="none"
+            className={accent ? "liq-orbit-stroke-accent" : "liq-orbit-stroke"}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+          />
+          <path
+            d={arrowPath}
+            fill="none"
+            className={accent ? "liq-orbit-stroke-accent" : "liq-orbit-stroke"}
+            strokeWidth={strokeWidth + 0.25}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle
+            cx={x1}
+            cy={y1}
+            r={2.2}
+            className={accent ? "liq-orbit-dot-accent" : "liq-orbit-dot"}
+          />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+function HeroKineticArrows() {
+  return (
+    <div className="liq-hero-orbits" aria-hidden="true">
+      <svg
+        viewBox="0 0 1200 460"
+        preserveAspectRatio="xMidYMid slice"
+        className="liq-hero-orbits-svg"
+        focusable="false"
+      >
+        {/* Center Grand Concentric Orbital Arrows (opposing CW & CCW layers) */}
+        <g transform="translate(600, 230)">
+          <KineticArrowRing
+            radius={360}
+            direction="cw"
+            durationSec={44}
+            arcDeg={78}
+            count={3}
+            dashedTrack
+            initialAngle={18}
+            strokeWidth={1.35}
+          />
+          <KineticArrowRing
+            radius={288}
+            direction="ccw"
+            durationSec={32}
+            arcDeg={88}
+            count={2}
+            accent
+            dashedTrack
+            initialAngle={45}
+            strokeWidth={1.55}
+          />
+          <KineticArrowRing
+            radius={214}
+            direction="cw"
+            durationSec={24}
+            arcDeg={70}
+            count={2}
+            initialAngle={115}
+            strokeWidth={1.25}
+          />
+        </g>
+
+        {/* Left Flank Kinetic Compass (Outer CW + Inner CCW) */}
+        <g transform="translate(150, 210)">
+          <KineticArrowRing
+            radius={116}
+            direction="cw"
+            durationSec={22}
+            arcDeg={105}
+            count={2}
+            dashedTrack
+            initialAngle={25}
+            strokeWidth={1.45}
+          />
+          <KineticArrowRing
+            radius={72}
+            direction="ccw"
+            durationSec={15}
+            arcDeg={112}
+            count={2}
+            accent
+            initialAngle={90}
+            strokeWidth={1.5}
+          />
+          <circle cx={0} cy={0} r={3} className="liq-orbit-dot-accent" />
+        </g>
+
+        {/* Right Flank Kinetic Compass (Outer CCW + Inner CW) */}
+        <g transform="translate(1050, 245)">
+          <KineticArrowRing
+            radius={124}
+            direction="ccw"
+            durationSec={26}
+            arcDeg={102}
+            count={2}
+            dashedTrack
+            initialAngle={60}
+            strokeWidth={1.45}
+          />
+          <KineticArrowRing
+            radius={78}
+            direction="cw"
+            durationSec={16}
+            arcDeg={114}
+            count={2}
+            accent
+            initialAngle={15}
+            strokeWidth={1.5}
+          />
+          <circle cx={0} cy={0} r={3} className="liq-orbit-dot-accent" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 export interface HeroBannerProps {
   isDesktop: boolean;
   epochNumber?: number | string;
@@ -83,6 +264,7 @@ export function HeroBanner({
       <MagicCard radius={22} gradientSize={360} className="liq-hero-shell">
         <div className="liq-hero-minimal">
           <div className="liq-hero-mesh" aria-hidden="true" />
+          <HeroKineticArrows />
 
           <div className="liq-hero-minimal-body">
             <span className="liq-emerald-pill" style={{ marginBottom: 18 }}>

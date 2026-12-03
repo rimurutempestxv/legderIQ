@@ -1149,6 +1149,109 @@ body {
     linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
 }
 
+.liq-hero-orbits {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  mask-image: radial-gradient(ellipse 95% 92% at 50% 50%, rgba(0, 0, 0, 0.72) 22%, #000 58%, rgba(0, 0, 0, 0.15) 98%);
+  -webkit-mask-image: radial-gradient(ellipse 95% 92% at 50% 50%, rgba(0, 0, 0, 0.72) 22%, #000 58%, rgba(0, 0, 0, 0.15) 98%);
+}
+
+.liq-hero-orbits-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes liq-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes liq-spin-ccw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.liq-orbit-cw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: liq-spin-cw 30s linear infinite;
+  will-change: transform;
+}
+
+.liq-orbit-ccw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: liq-spin-ccw 24s linear infinite;
+  will-change: transform;
+}
+
+.liq-orbit-stroke {
+  stroke: rgba(15, 23, 42, 0.16);
+}
+
+.liq-orbit-stroke-accent {
+  stroke: rgba(5, 150, 105, 0.34);
+}
+
+.liq-orbit-track {
+  stroke: rgba(15, 23, 42, 0.09);
+}
+
+.liq-orbit-track-accent {
+  stroke: rgba(5, 150, 105, 0.16);
+}
+
+.liq-orbit-dot {
+  fill: rgba(15, 23, 42, 0.24);
+}
+
+.liq-orbit-dot-accent {
+  fill: rgba(5, 150, 105, 0.45);
+}
+
+[data-theme="dark"] .liq-orbit-stroke {
+  stroke: rgba(255, 255, 255, 0.16);
+}
+
+[data-theme="dark"] .liq-orbit-stroke-accent {
+  stroke: rgba(52, 211, 153, 0.38);
+}
+
+[data-theme="dark"] .liq-orbit-track {
+  stroke: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .liq-orbit-track-accent {
+  stroke: rgba(52, 211, 153, 0.18);
+}
+
+[data-theme="dark"] .liq-orbit-dot {
+  fill: rgba(255, 255, 255, 0.26);
+}
+
+[data-theme="dark"] .liq-orbit-dot-accent {
+  fill: rgba(52, 211, 153, 0.52);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liq-orbit-cw,
+  .liq-orbit-ccw {
+    animation: none;
+  }
+}
+
 .liq-hero-minimal-body {
   position: relative;
   z-index: 2;
