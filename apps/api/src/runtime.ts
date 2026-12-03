@@ -196,9 +196,12 @@ export function createApiRuntime(
     persistence,
   );
 
+  const toolkit = new CryptoToolkitService(telegraphClient, providerManager, audit);
+
   const analyst = new LedgerIqAnalystService(registry, onchain, defillama, coingecko, {
     apiKey: config.GEMINI_API_KEY,
     model: config.LLM_MODEL,
+    toolkit,
   });
 
   const authService = new AuthQuotaService({
@@ -207,8 +210,6 @@ export function createApiRuntime(
     dailyAskLimit: config.USER_DAILY_ASK_LIMIT,
     db: prismaDb,
   });
-
-  const toolkit = new CryptoToolkitService(telegraphClient, providerManager, audit);
 
   return {
     config,

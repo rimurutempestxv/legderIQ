@@ -5,6 +5,7 @@ import type { ProtocolRegistry, ResearchNetworkSlug } from "../protocol-registry
 import type { ReadOnlyOnChainService } from "../onchain-baseline/viem-reader.js";
 import type { DefiLlamaConnector } from "../onchain-baseline/defillama.js";
 import type { CoinGeckoConnector } from "../onchain-baseline/coingecko.js";
+import type { CryptoToolkitService, ToolkitChain, ToolkitRunResult } from "../toolkit/service.js";
 
 // =============================================================================
 // LedgerIQ Grounded AI Financial Analyst (Gemini 4 Hydrogen + Deterministic Tools)
@@ -101,16 +102,22 @@ function formatTokensCompact(raw: string | null, symbol?: string): string {
   return symbol ? `${core} ${symbol}` : core;
 }
 
-const SYSTEM_INSTRUCTION = `You are LedgerIQ's Institutional Crypto Financial Intelligence Analyst.
+const SYSTEM_INSTRUCTION = `You are LedgerIQ's Crypto Financial & On-Chain Intelligence Analyst.
 Rules you MUST obey:
-1. NEVER invent, estimate from memory, or fabricate any financial figure, supply number, fee, revenue, or contract property.
-2. ALWAYS call the provided deterministic tools (get_protocol_financials, inspect_evm_token, compare_protocols) to retrieve live Mainnet viem, DefiLlama, and CoinGecko figures before answering numerical questions.
+1. NEVER invent, estimate from memory, or fabricate any financial figure, supply number, fee, revenue, gas price, sanctions match, fraud score, or transaction field.
+2. ALWAYS call the provided live tools before answering:
+   - Financial & contract queries: get_protocol_financials, inspect_evm_token, compare_protocols
+   - Everyday safety & utility queries (live Telegraph miners): screen_wallet_sanctions, detect_wallet_fraud, explain_onchain_tx, check_live_gas_prices
 3. Explicitly preserve LedgerIQ's verification taxonomy when citing figures:
-   - VERIFIED: direct Ethereum Mainnet read-only viem contract calls (totalSupply, decimals, proxy slots).
-   - REPORTED: external public baselines (DefiLlama fees/revenue, CoinGecko market cap/circulating supply).
+   - VERIFIED: direct Ethereum Mainnet read-only viem contract calls or live Telegraph on-chain receipts.
+   - REPORTED: external public baselines (DefiLlama fees/revenue, CoinGecko market cap/circulating supply) or third-party Telegraph risk signals.
    - ESTIMATED: deterministic decimal.js derivations (take rate = netRevenue / grossFees, annualized run-rate, P/F, P/S).
-   - UNAVAILABLE: when a source returns null or 404.
-4. Keep answers concise, crisp, institutional, and scannable (2-4 short paragraphs or bullet points). Never give investment advice.`;
+   - UNAVAILABLE: when a source returns null, 404, or an error.
+4. For sanctions screening and fraud detection, state clearly that results are informational risk indicators from independent Telegraph miners — not legal, compliance, or investment advice.
+5. Format every answer for clean executive readability using crisp Markdown:
+   - Start with a brief, direct summary sentence or short ### heading.
+   - Group key numbers or findings into concise bullet points with **bold labels** and inline \`code\` formatting for addresses, tx hashes, and key metrics.
+   - Keep responses scannable, well-spaced, and concise (no wall-of-text paragraphs).`;
 
 const ANALYST_TOOLS = [
   {
@@ -166,20 +173,246 @@ const ANALYST_TOOLS = [
       },
     },
   },
+  {
+    type: "function" as const,
+    name: "screen_wallet_sanctions",
+    description:
+      "Screens any 0x wallet address, entity name, or protocol against OFAC SDN, EU, UN, and consolidated sanctions lists via live Telegraph SANCTIONS_SCREENING_MATCH_GENERAL miners.",
+    parameters: {
+      type: "object",
+      properties: {
+        subject: {
+          type: "string",
+          description: "Wallet address (0x...) or entity/protocol name (e.g. 'Tornado Cash' or '0x8589427373D6D84E98730D7795D8f6f8731FDA16').",
+        },
+      },
+      required: ["subject"],
+    },
+  },
+  {
+    type: "function" as const,
+    name: "detect_wallet_fraud",
+    description:
+      "Evaluates fraud likelihood, risk score, and suspicious signals on any 0x wallet address, transaction hash, domain, or crypto entity via live Telegraph FRAUD_DETECTION_GENERAL miners.",
+    parameters: {
+      type: "object",
+      properties: {
+        subject: {
+          type: "string",
+          description: "Wallet address (0x...), transaction hash, domain, or entity name to evaluate for fraud risk.",
+        },
+      },
+      required: ["subject"],
+    },
+  },
+  {
+    type: "function" as const,
+    name: "explain_onchain_tx",
+    description:
+      "Looks up any 64-hex-character transaction hash (0x...) on Ethereum, Arbitrum, Polygon, or Base via live Telegraph ONCHAIN_TX_LOOKUP_GENERAL miners to return status, sender, recipient, block number, and native value.",
+    parameters: {
+      type: "object",
+      properties: {
+        txHash: {
+          type: "string",
+          description: "0x-prefixed 64-hex-character transaction hash.",
+        },
+        chain: {
+          type: "string",
+          enum: ["ethereum", "arbitrum", "polygon", "base"],
+          description: "Target chain for transaction lookup (defaults to ethereum).",
+        },
+      },
+      required: ["txHash"],
+    },
+  },
+  {
+    type: "function" as const,
+    name: "check_live_gas_prices",
+    description:
+      "Checks live gas price (gwei), estimated USD fee for a standard 21,000-gas transfer, and network congestion tier (LOW / NORMAL / HIGH) on Ethereum, Arbitrum, Polygon, or Base via live Telegraph GAS_PRICE_GENERAL miners.",
+    parameters: {
+      type: "object",
+      properties: {
+        chain: {
+          type: "string",
+          enum: ["ethereum", "arbitrum", "polygon", "base"],
+          description: "Target chain to check gas prices on (defaults to ethereum).",
+        },
+      },
+    },
+  },
 ];
+
+function normalizeToolkitChain(raw: unknown): ToolkitChain {
+  const s = String(raw ?? "").trim().toLowerCase();
+  if (s === "arbitrum" || s === "arbitrum-one" || s === "arb") return "arbitrum";
+  if (s === "polygon" || s === "polygon-pos" || s === "matic" || s === "pol") return "polygon";
+  if (s === "base") return "base";
+  return "ethereum";
+}
+
+function mapToolkitResultToBrief(res: ToolkitRunResult): {
+  summary: Record<string, unknown>;
+  highlights: AnalystMetricHighlight[];
+  citations: AnalystCitation[];
+} {
+  const highlights: AnalystMetricHighlight[] = [];
+  const receiptShort = res.receipt.receiptHash ? `${res.receipt.receiptHash.slice(0, 10)}…` : "unreceipted";
+  const minerLabel = res.receipt.minerSlug ?? res.receipt.operatorHost;
+
+  if (res.tool === "sanctions") {
+    const matched = res.data.matched;
+    const score = res.data.matchScorePct;
+    const lists = Array.isArray(res.data.listsChecked) ? (res.data.listsChecked as string[]) : [];
+    highlights.push({
+      label: "Sanctions Verdict",
+      value: matched === true ? "MATCH FLAGGED" : matched === false ? "CLEAR" : "INCONCLUSIVE",
+      verificationStatus: res.status === "SUCCEEDED" || res.status === "PARTIAL" ? "REPORTED" : "UNAVAILABLE",
+      source: `Telegraph (${minerLabel})`,
+    });
+    if (typeof score === "number") {
+      highlights.push({
+        label: "Match Score",
+        value: `${score.toFixed(1)}%`,
+        verificationStatus: "REPORTED",
+        source: res.intentId,
+      });
+    }
+    if (lists.length > 0) {
+      highlights.push({
+        label: "Lists Checked",
+        value: lists.slice(0, 3).join(", "),
+        verificationStatus: "REPORTED",
+        source: `Receipt ${receiptShort}`,
+      });
+    }
+  } else if (res.tool === "fraud") {
+    const verdict = typeof res.data.verdict === "string" ? res.data.verdict : "INCONCLUSIVE";
+    const score = res.data.riskScorePct;
+    const signals = Array.isArray(res.data.signals) ? (res.data.signals as string[]) : [];
+    highlights.push({
+      label: "Fraud Risk Verdict",
+      value: verdict,
+      verificationStatus: res.status === "SUCCEEDED" || res.status === "PARTIAL" ? "REPORTED" : "UNAVAILABLE",
+      source: `Telegraph (${minerLabel})`,
+    });
+    if (typeof score === "number") {
+      highlights.push({
+        label: "Fraud Risk Score",
+        value: `${score.toFixed(0)}%`,
+        verificationStatus: "REPORTED",
+        source: res.intentId,
+      });
+    }
+    highlights.push({
+      label: "Observed Signals",
+      value: `${signals.length} signal${signals.length === 1 ? "" : "s"}`,
+      verificationStatus: "REPORTED",
+      source: `Receipt ${receiptShort}`,
+    });
+  } else if (res.tool === "tx_lookup") {
+    const chainName = String(res.data.chain ?? "ethereum").toUpperCase();
+    const txStatus = String(res.data.txStatus ?? "unknown").toUpperCase();
+    const blockNum = res.data.blockNumber;
+    const valNative = res.data.valueNative;
+    const nativeSymbol = String(res.data.nativeSymbol ?? "ETH");
+    highlights.push({
+      label: `${chainName} Tx Status`,
+      value: txStatus,
+      verificationStatus: res.status === "SUCCEEDED" || res.status === "PARTIAL" ? "VERIFIED" : "UNAVAILABLE",
+      source: `Telegraph (${minerLabel})`,
+    });
+    if (typeof blockNum === "number") {
+      highlights.push({
+        label: "Confirmed Block",
+        value: `#${blockNum.toLocaleString("en-US")}`,
+        verificationStatus: "VERIFIED",
+        source: chainName,
+      });
+    }
+    if (typeof valNative === "number") {
+      highlights.push({
+        label: "Native Transfer",
+        value: `${valNative} ${nativeSymbol}`,
+        verificationStatus: "VERIFIED",
+        source: `Receipt ${receiptShort}`,
+      });
+    }
+  } else if (res.tool === "gas") {
+    const chainName = String(res.data.chain ?? "ethereum");
+    const chainLabel = chainName.charAt(0).toUpperCase() + chainName.slice(1);
+    const gwei = typeof res.data.gasPriceGwei === "number" ? res.data.gasPriceGwei : null;
+    const feeUsd = typeof res.data.transferFeeUsd === "number" ? res.data.transferFeeUsd : null;
+    const tier = typeof res.data.feeTier === "string" ? res.data.feeTier : "UNKNOWN";
+    highlights.push({
+      label: `${chainLabel} Gas Price`,
+      value: gwei !== null ? `${gwei < 1 ? gwei.toFixed(4) : gwei.toFixed(2)} gwei` : "UNAVAILABLE",
+      verificationStatus: gwei !== null ? "VERIFIED" : "UNAVAILABLE",
+      source: `Telegraph (${minerLabel})`,
+    });
+    if (feeUsd !== null) {
+      highlights.push({
+        label: "Std. Transfer (21k)",
+        value: `$${feeUsd < 0.01 ? feeUsd.toFixed(4) : feeUsd.toFixed(2)}`,
+        verificationStatus: "ESTIMATED",
+        source: res.intentId,
+      });
+    }
+    highlights.push({
+      label: "Fee Tier",
+      value: tier,
+      verificationStatus: tier !== "UNKNOWN" ? "ESTIMATED" : "UNAVAILABLE",
+      source: `Receipt ${receiptShort}`,
+    });
+  }
+
+  const citations: AnalystCitation[] = [
+    {
+      source: `Telegraph ${res.intentId}`,
+      host: res.receipt.operatorHost,
+      status: res.tool === "tx_lookup" || res.tool === "gas" ? "VERIFIED" : "REPORTED",
+      detail: `${minerLabel} · $${Number(res.receipt.billedUsd).toFixed(2)} · receipt ${receiptShort}`,
+    },
+  ];
+
+  return {
+    summary: {
+      tool: res.tool,
+      intentId: res.intentId,
+      status: res.status,
+      severity: res.severity,
+      headline: res.headline,
+      plainEnglish: res.plainEnglish,
+      data: res.data,
+      disclaimer: res.disclaimer,
+      receipt: {
+        minerSlug: res.receipt.minerSlug,
+        operatorHost: res.receipt.operatorHost,
+        billedUsd: res.receipt.billedUsd,
+        receiptHash: res.receipt.receiptHash,
+        settlementNetwork: res.receipt.settlementNetwork,
+      },
+    },
+    highlights,
+    citations,
+  };
+}
 
 export class LedgerIqAnalystService {
   private readonly apiKey?: string;
   private readonly model: string;
+  private readonly toolkit?: CryptoToolkitService;
 
   constructor(
     private readonly registry: ProtocolRegistry,
     private readonly onchain: ReadOnlyOnChainService,
     private readonly defillama: DefiLlamaConnector,
     private readonly coingecko: CoinGeckoConnector,
-    opts: { apiKey?: string; model?: string } = {},
+    opts: { apiKey?: string; model?: string; toolkit?: CryptoToolkitService } = {},
   ) {
     this.apiKey = opts.apiKey?.trim() || undefined;
+    this.toolkit = opts.toolkit;
     const requested = opts.model?.trim();
     // Enforce non-deprecated Gemini 4 model rule
     this.model =
@@ -447,6 +680,52 @@ export class LedgerIqAnalystService {
         return settled.map((s) => s.snapshot);
       }
 
+      if (name === "screen_wallet_sanctions") {
+        if (!this.toolkit) return { error: "Telegraph Crypto Toolkit service is not initialized." };
+        const subject = String(args.subject ?? "").trim();
+        if (!subject) return { error: "Missing subject (wallet address or entity name) for sanctions screening." };
+        const res = await this.toolkit.checkSanctions(subject);
+        const mapped = mapToolkitResultToBrief(res);
+        highlights.push(...mapped.highlights);
+        citations.push(...mapped.citations);
+        return mapped.summary;
+      }
+
+      if (name === "detect_wallet_fraud") {
+        if (!this.toolkit) return { error: "Telegraph Crypto Toolkit service is not initialized." };
+        const subject = String(args.subject ?? "").trim();
+        if (!subject) return { error: "Missing subject (wallet address, tx hash, or entity) for fraud check." };
+        const res = await this.toolkit.checkFraudRisk(subject);
+        const mapped = mapToolkitResultToBrief(res);
+        highlights.push(...mapped.highlights);
+        citations.push(...mapped.citations);
+        return mapped.summary;
+      }
+
+      if (name === "explain_onchain_tx") {
+        if (!this.toolkit) return { error: "Telegraph Crypto Toolkit service is not initialized." };
+        const txHash = String(args.txHash ?? "").trim();
+        if (!/^0x[a-fA-F0-9]{64}$/.test(txHash)) {
+          return { error: "Invalid transaction hash. Expected a 0x-prefixed 64-hex-character hash." };
+        }
+        const chain = normalizeToolkitChain(args.chain);
+        const res = await this.toolkit.lookupTransaction(txHash, chain);
+        const mapped = mapToolkitResultToBrief(res);
+        highlights.push(...mapped.highlights);
+        citations.push(...mapped.citations);
+        return mapped.summary;
+      }
+
+      if (name === "check_live_gas_prices") {
+        if (!this.toolkit) return { error: "Telegraph Crypto Toolkit service is not initialized." };
+        const chain = normalizeToolkitChain(args.chain);
+        const res = await this.toolkit.checkGasPrice(chain);
+        const mapped = mapToolkitResultToBrief(res);
+        highlights.push(...mapped.highlights);
+        citations.push(...mapped.citations);
+        return mapped.summary;
+      }
+
       return { error: `Unknown tool: ${name}` };
     };
 
@@ -476,15 +755,13 @@ export class LedgerIqAnalystService {
             });
 
             const steps = Array.isArray(interaction?.steps) ? interaction.steps : [];
-            const functionResults: Array<{
-              type: "function_result";
-              name: string;
-              call_id: string;
-              result: string;
-            }> = [];
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const callSteps = steps.filter((s: any) => s?.type === "function_call" && s.name && s.id);
+            if (callSteps.length === 0) break;
 
-            for (const step of steps) {
-              if (step?.type === "function_call" && step.name && step.id) {
+            const functionResults = await Promise.all(
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              callSteps.map(async (step: any) => {
                 const args =
                   step.arguments && typeof step.arguments === "object"
                     ? (step.arguments as Record<string, unknown>)
@@ -492,16 +769,15 @@ export class LedgerIqAnalystService {
                 const toolOutput = await executeNamedTool(String(step.name), args).catch(
                   (err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }),
                 );
-                functionResults.push({
-                  type: "function_result",
+                return {
+                  type: "function_result" as const,
                   name: String(step.name),
                   call_id: String(step.id),
                   result: JSON.stringify(toolOutput),
-                });
-              }
-            }
+                };
+              }),
+            );
 
-            if (functionResults.length === 0) break;
             input = functionResults;
             previousId = typeof interaction?.id === "string" ? interaction.id : undefined;
           }
@@ -559,7 +835,104 @@ export class LedgerIqAnalystService {
     dedupeCitations: (c: AnalystCitation[]) => AnalystCitation[],
   ): Promise<AnalystResponse> {
     const q = question.toLowerCase();
+    const txHashMatch = question.match(/0x[a-fA-F0-9]{64}/);
     const addrMatch = question.match(/0x[a-fA-F0-9]{40}/);
+    const detectedChain: ToolkitChain = q.includes("base")
+      ? "base"
+      : q.includes("arbitrum") || /\barb\b/.test(q)
+        ? "arbitrum"
+        : q.includes("polygon") || q.includes("matic")
+          ? "polygon"
+          : "ethereum";
+
+    // 0A. Live Telegraph Transaction Explainer (64-hex tx hash)
+    if (this.toolkit && txHashMatch) {
+      const res = await this.toolkit.lookupTransaction(txHashMatch[0], detectedChain);
+      const mapped = mapToolkitResultToBrief(res);
+      return {
+        question,
+        mode: "deterministic_grounded",
+        model: null,
+        answer: [
+          `### ${res.headline}`,
+          res.plainEnglish,
+          `- **Tx Hash:** \`${String(res.data.txHash ?? txHashMatch[0])}\``,
+          `- **From / To:** \`${String(res.data.from ?? "unknown")}\` → \`${String(res.data.to ?? "unknown")}\``,
+          `- **Receipt:** Telegraph miner \`${res.receipt.minerSlug ?? res.receipt.operatorHost}\` · $${Number(res.receipt.billedUsd).toFixed(2)}`,
+        ].join("\n"),
+        highlights: mapped.highlights,
+        citations: dedupeCitations(mapped.citations),
+        toolsUsed: ["explain_onchain_tx"],
+        answeredAt: new Date().toISOString(),
+      };
+    }
+
+    // 0B. Live Telegraph Gas Price Checker
+    if (this.toolkit && (/\bgas\b/.test(q) || /\bgwei\b/.test(q) || q.includes("transaction fee") || q.includes("tx fee"))) {
+      const res = await this.toolkit.checkGasPrice(detectedChain);
+      const mapped = mapToolkitResultToBrief(res);
+      return {
+        question,
+        mode: "deterministic_grounded",
+        model: null,
+        answer: [
+          `### ${res.headline}`,
+          res.plainEnglish,
+          `- **Receipt:** Telegraph miner \`${res.receipt.minerSlug ?? res.receipt.operatorHost}\` · $${Number(res.receipt.billedUsd).toFixed(2)}`,
+          `- **Note:** ${res.disclaimer}`,
+        ].join("\n"),
+        highlights: mapped.highlights,
+        citations: dedupeCitations(mapped.citations),
+        toolsUsed: ["check_live_gas_prices"],
+        answeredAt: new Date().toISOString(),
+      };
+    }
+
+    // 0C. Live Telegraph Sanctions Screener
+    if (this.toolkit && (q.includes("sanction") || q.includes("ofac") || q.includes("sdn") || q.includes("blacklist"))) {
+      const subject = addrMatch?.[0] ?? question.replace(/.*?(?:is|check|screen)\s+/i, "").replace(/\s+(?:sanctioned|on ofac|against sanctions).*$/i, "").trim();
+      const res = await this.toolkit.checkSanctions(subject || question);
+      const mapped = mapToolkitResultToBrief(res);
+      return {
+        question,
+        mode: "deterministic_grounded",
+        model: null,
+        answer: [
+          `### ${res.headline}`,
+          res.plainEnglish,
+          `- **Screened Subject:** \`${String(res.data.screenedName ?? subject)}\``,
+          `- **Receipt:** Telegraph miner \`${res.receipt.minerSlug ?? res.receipt.operatorHost}\` · $${Number(res.receipt.billedUsd).toFixed(2)}`,
+          `- **Disclaimer:** ${res.disclaimer}`,
+        ].join("\n"),
+        highlights: mapped.highlights,
+        citations: dedupeCitations(mapped.citations),
+        toolsUsed: ["screen_wallet_sanctions"],
+        answeredAt: new Date().toISOString(),
+      };
+    }
+
+    // 0D. Live Telegraph Fraud Risk Detector
+    if (this.toolkit && (q.includes("fraud") || q.includes("scam") || q.includes("phish") || q.includes("risk score"))) {
+      const subject = addrMatch?.[0] ?? question.replace(/.*?(?:fraud|scam|risk|check)\s+(?:on|for)?\s*/i, "").trim();
+      const res = await this.toolkit.checkFraudRisk(subject || question);
+      const mapped = mapToolkitResultToBrief(res);
+      return {
+        question,
+        mode: "deterministic_grounded",
+        model: null,
+        answer: [
+          `### ${res.headline}`,
+          res.plainEnglish,
+          `- **Evaluated Subject:** \`${String(res.data.subject ?? subject)}\``,
+          `- **Receipt:** Telegraph miner \`${res.receipt.minerSlug ?? res.receipt.operatorHost}\` · $${Number(res.receipt.billedUsd).toFixed(2)}`,
+          `- **Disclaimer:** ${res.disclaimer}`,
+        ].join("\n"),
+        highlights: mapped.highlights,
+        citations: dedupeCitations(mapped.citations),
+        toolsUsed: ["detect_wallet_fraud"],
+        answeredAt: new Date().toISOString(),
+      };
+    }
 
     // 1. Direct EVM address inspection
     if (addrMatch) {

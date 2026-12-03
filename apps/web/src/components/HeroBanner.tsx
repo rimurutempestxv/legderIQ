@@ -3,20 +3,32 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tooltip, Typography } from "antd";
-import { ArrowDown, ArrowUp, ArrowUpRight, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, X } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/icon-button-utils/button";
 import { MagicCard } from "@/registry/magicui/magic-card";
 import { apiClient, type AnalystResponse } from "@/lib/api";
 import { VerificationBadge } from "./StatusBadge";
+import { FormattedBrief } from "./FormattedBrief";
 
 const { Paragraph, Title } = Typography;
 
 const SUGGESTED_PROMPTS = [
-  "Uniswap v3 30D take rate",
-  "Aave v3 supply & proxy audit",
   "Compare Uniswap v3 vs Aave v3",
+  "How much is gas on Base right now?",
+  "Is Tornado Cash sanctioned?",
+  "Uniswap v3 30D take rate",
 ];
+
+const TOOL_LABELS: Record<string, string> = {
+  get_protocol_financials: "Protocol Financials",
+  inspect_evm_token: "ERC-20 Inspector",
+  compare_protocols: "Protocol Comparison",
+  screen_wallet_sanctions: "Sanctions Screener",
+  detect_wallet_fraud: "Fraud Detector",
+  explain_onchain_tx: "Tx Explainer",
+  check_live_gas_prices: "Live Gas Checker",
+};
 
 export interface HeroBannerProps {
   isDesktop: boolean;
@@ -31,9 +43,7 @@ export interface HeroBannerProps {
 export function HeroBanner({
   isDesktop,
   epochNumber,
-  epochLoading = false,
   totalIntents,
-  geminiConfigured = false,
   onExploreOverview,
   onRunSuggestedAudit,
 }: HeroBannerProps) {
@@ -131,34 +141,30 @@ export function HeroBanner({
                 fontSize: isDesktop ? 15.5 : 14,
                 lineHeight: 1.55,
                 color: "var(--ink-2)",
-                maxWidth: 540,
+                maxWidth: 560,
                 marginBottom: 24,
               }}
             >
-              Ask about any protocol&apos;s fees, net revenue, take rate, or paste a Mainnet ERC-20{" "}
-              <code>0x…</code> address for instant grounded verification.
+              Ask about protocol fees, net revenue, live gas prices, or paste any{" "}
+              <code>0x…</code> wallet, token, or transaction hash.
             </Paragraph>
 
-            {/* Live Grounded Ask-a-Question Bar (Gemini 4 Hydrogen + Deterministic Tools) */}
+            {/* Live Grounded Ask-a-Question Bar */}
             <form
               onSubmit={handleSubmit}
               className="liq-ask-form"
               data-slot="hero-ask-bar"
             >
               <div className="liq-ask-shell">
-                <Sparkles size={16} className="liq-ask-icon" aria-hidden="true" />
                 <input
                   type="text"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  placeholder="Ask about Uniswap, Aave, or paste a 0x token address…"
+                  placeholder="Ask about Uniswap, gas on Base, sanctions, or paste a 0x hash…"
                   aria-label="Ask a question"
                   className="liq-ask-input"
                   disabled={askMutation.isPending}
                 />
-                <span className="liq-ask-badge liq-mono">
-                  {geminiConfigured ? "Gemini 4 · Grounded" : "Live Grounded"}
-                </span>
                 <IconButton
                   type="submit"
                   variant="accent"
@@ -195,21 +201,17 @@ export function HeroBanner({
 
             {/* Grounded Live Answer Card */}
             {response && (
-              <div className="liq-ask-answer" role="region" aria-label="Grounded analyst answer" data-slot="hero-ask-answer">
+              <div className="liq-ask-answer" role="region" aria-label="Analyst answer" data-slot="hero-ask-answer">
                 <div className="liq-ask-answer-head">
                   <div className="liq-ask-answer-meta">
-                    <span className="liq-emerald-pill" style={{ padding: "3px 9px", fontSize: 10 }}>
-                      <span className="liq-emerald-dot" />
-                      <span>
-                        {response.mode === "gemini_4_grounded"
-                          ? `GEMINI 4 HYDROGEN · GROUNDED`
-                          : `LIVE DETERMINISTIC DATA · VERIFIED`}
-                      </span>
-                    </span>
-                    {response.toolsUsed.length > 0 && (
-                      <span className="liq-ask-tools liq-mono">
-                        {response.toolsUsed.join(" · ")}
-                      </span>
+                    {response.toolsUsed.length > 0 ? (
+                      [...new Set(response.toolsUsed)].map((tool) => (
+                        <span key={tool} className="liq-ask-tool-pill liq-mono">
+                          {TOOL_LABELS[tool] ?? tool}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="liq-ask-tool-pill liq-mono">Live Brief</span>
                     )}
                   </div>
                   <button
@@ -238,11 +240,9 @@ export function HeroBanner({
                   </div>
                 )}
 
-                {/* Answer Text */}
+                {/* Formatted Readable Answer */}
                 <div className="liq-ask-answer-text">
-                  {response.answer.split("\n").filter(Boolean).map((line, idx) => (
-                    <p key={idx}>{line}</p>
-                  ))}
+                  <FormattedBrief content={response.answer} />
                 </div>
 
                 {/* Citations & 1-Click Audit Action */}
