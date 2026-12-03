@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Alert, Input, Typography } from "antd";
-import { ArrowRight, Lock, Moon, ShieldCheck, Sun, UserCheck, Wallet } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Alert, Typography } from "antd";
+import { Moon, ShieldCheck, Sun, UserCheck, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/icon-button-utils/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { DarkGradientBg } from "@/components/ui/elegant-dark-pattern";
@@ -31,11 +31,6 @@ export function LoginStage({
   const { mode, toggleMode } = useLedgerTheme();
   const isDark = mode === "dark";
 
-  const [tab, setTab] = useState<"login" | "register">("login");
-  const [displayName, setDisplayName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
   const [walletLoading, setWalletLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,34 +47,13 @@ export function LoginStage({
     }
   }, []);
 
-  const anyBusy = loading || walletLoading || guestLoading;
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const res =
-        tab === "login"
-          ? await apiClient.login({ email: email.trim(), password })
-          : await apiClient.register({
-              email: email.trim(),
-              password,
-              displayName: displayName.trim() || undefined,
-            });
-      onAuthenticated(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const anyBusy = walletLoading || guestLoading;
 
   const handleWalletSignIn = async () => {
     setError(null);
     const eth = (window as unknown as { ethereum?: EthereumProvider }).ethereum;
     if (!eth) {
-      setError("No EVM wallet detected. Install MetaMask, Rabby, or Coinbase Wallet — or sign in with email or Guest Reviewer.");
+      setError("No EVM wallet detected. Install MetaMask, Rabby, or Coinbase Wallet — or continue as Guest Reviewer below.");
       return;
     }
 
@@ -184,24 +158,24 @@ export function LoginStage({
           </IconButton>
         </div>
 
-        {/* Centered Editorial Login Card */}
-        <div style={{ width: "100%", maxWidth: 452, margin: "24px auto" }}>
+        {/* Centered Editorial Wallet Login Card */}
+        <div style={{ width: "100%", maxWidth: 420, margin: "28px auto" }}>
           <MagicCard radius={22} gradientSize={320}>
             <div
               className="liq-magic-inner-card"
               style={{
-                padding: "28px 26px 24px",
+                padding: "30px 26px 26px",
                 borderRadius: 21,
                 background: isDark ? "#191918" : "#ffffff",
                 border: `1px solid ${isDark ? "rgba(255,255,255,0.09)" : "rgba(20,20,19,0.08)"}`,
               }}
             >
-              <div style={{ marginBottom: 20 }}>
+              <div style={{ marginBottom: 22 }}>
                 <Title level={3} style={{ margin: "0 0 6px", letterSpacing: "-0.03em" }}>
-                  {tab === "login" ? "Sign in to LedgerIQ" : "Create your analyst account"}
+                  Connect to LedgerIQ
                 </Title>
                 <Paragraph type="secondary" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>
-                  Connect a wallet or sign in with email to run Mainnet audits and Telegraph safety checks.
+                  Connect a wallet to run Mainnet supply &amp; fee audits and live Telegraph safety checks.
                 </Paragraph>
               </div>
 
@@ -214,22 +188,22 @@ export function LoginStage({
                 />
               )}
 
-              {/* Web3 Wallet Sign-In Only */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {/* Primary Wallet Sign-In */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <Button
                   type="button"
                   variant="accent"
-                  size="default"
+                  size="lg"
                   disabled={anyBusy}
                   onClick={() => void handleWalletSignIn()}
                   style={{ width: "100%", justifyContent: "center" }}
                 >
-                  <Wallet size={15} />
+                  <Wallet size={16} />
                   <span>{walletLoading ? "Waiting for wallet signature…" : "Connect Wallet (MetaMask / EVM)"}</span>
                 </Button>
                 <Text
                   type="secondary"
-                  style={{ fontSize: 11.5, textAlign: "center", display: "block" }}
+                  style={{ fontSize: 12, textAlign: "center", display: "block" }}
                 >
                   Use a test wallet (not your main wallet) — read-only signature, zero gas.
                 </Text>
@@ -248,155 +222,26 @@ export function LoginStage({
                 }}
               >
                 <span style={{ flex: 1, height: 1, background: isDark ? "rgba(255,255,255,0.09)" : "rgba(20,20,19,0.09)" }} />
-                <span>OR WITH EMAIL</span>
+                <span>OR</span>
                 <span style={{ flex: 1, height: 1, background: isDark ? "rgba(255,255,255,0.09)" : "rgba(20,20,19,0.09)" }} />
               </div>
 
-              {/* Clean Segmented Mode Toggle */}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: 4,
-                  padding: 4,
-                  borderRadius: 12,
-                  background: isDark ? "rgba(255,255,255,0.05)" : "#f3f3f0",
-                  marginBottom: 14,
-                }}
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                disabled={anyBusy}
+                onClick={handleGuestReviewer}
+                style={{ width: "100%", justifyContent: "center" }}
               >
-                {(["login", "register"] as const).map((modeKey) => {
-                  const active = tab === modeKey;
-                  return (
-                    <button
-                      key={modeKey}
-                      type="button"
-                      onClick={() => {
-                        setTab(modeKey);
-                        setError(null);
-                      }}
-                      style={{
-                        border: "none",
-                        borderRadius: 9,
-                        padding: "7px 12px",
-                        fontSize: 12.5,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        transition: "all 0.16s ease",
-                        background: active ? (isDark ? "#262624" : "#ffffff") : "transparent",
-                        color: active ? "var(--ink)" : "var(--liq-ink-muted)",
-                        boxShadow: active
-                          ? isDark
-                            ? "0 1px 3px rgba(0,0,0,0.4)"
-                            : "0 1px 3px rgba(20,20,19,0.08)"
-                          : "none",
-                      }}
-                    >
-                      {modeKey === "login" ? "Sign In" : "Create Account"}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 11 }}>
-                {tab === "register" && (
-                  <div>
-                    <label
-                      htmlFor="liq-auth-name"
-                      className="liq-eyebrow"
-                      style={{ display: "block", marginBottom: 5, fontSize: 10 }}
-                    >
-                      DISPLAY NAME
-                    </label>
-                    <Input
-                      id="liq-auth-name"
-                      size="middle"
-                      placeholder="Ada Lovelace"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      autoComplete="name"
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label
-                    htmlFor="liq-auth-email"
-                    className="liq-eyebrow"
-                    style={{ display: "block", marginBottom: 5, fontSize: 10 }}
-                  >
-                    EMAIL
-                  </label>
-                  <Input
-                    id="liq-auth-email"
-                    type="email"
-                    size="middle"
-                    required
-                    placeholder="analyst@ledgeriq.fi"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="liq-auth-password"
-                    className="liq-eyebrow"
-                    style={{ display: "block", marginBottom: 5, fontSize: 10 }}
-                  >
-                    PASSWORD
-                  </label>
-                  <Input.Password
-                    id="liq-auth-password"
-                    size="middle"
-                    required
-                    minLength={6}
-                    placeholder={tab === "login" ? "Enter your password" : "At least 6 characters"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete={tab === "login" ? "current-password" : "new-password"}
-                  />
-                </div>
-
-                <Button
-                  type="submit"
-                  variant="default"
-                  size="default"
-                  disabled={anyBusy}
-                  style={{ width: "100%", marginTop: 4, justifyContent: "center" }}
-                >
-                  <Lock size={14} />
-                  <span>
-                    {loading
-                      ? tab === "login"
-                        ? "Signing in…"
-                        : "Creating account…"
-                      : tab === "login"
-                        ? "Sign In with Email"
-                        : "Create Account"}
-                  </span>
-                  <ArrowRight size={14} />
-                </Button>
-              </form>
-
-              <div style={{ marginTop: 12 }}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={anyBusy}
-                  onClick={handleGuestReviewer}
-                  style={{ width: "100%", justifyContent: "center" }}
-                >
-                  <UserCheck size={14} />
-                  <span>{guestLoading ? "Starting reviewer session…" : "Continue as Guest Reviewer (1-Click)"}</span>
-                </Button>
-              </div>
+                <UserCheck size={15} />
+                <span>{guestLoading ? "Starting reviewer session…" : "Continue as Guest Reviewer (1-Click)"}</span>
+              </Button>
 
               {/* Transparent Per-User 24H Quota Disclosure */}
               <div
                 style={{
-                  marginTop: 14,
+                  marginTop: 18,
                   padding: "10px 12px",
                   borderRadius: 12,
                   background: isDark ? "rgba(255,255,255,0.03)" : "#f7f7f5",
@@ -411,7 +256,7 @@ export function LoginStage({
                   <Text strong style={{ fontSize: 11.5, display: "block", marginBottom: 1 }}>
                     Rolling 24-Hour Per-User Quota
                   </Text>
-                  Each account receives{" "}
+                  Each session receives{" "}
                   <strong className="liq-mono" style={{ color: "var(--ink)" }}>
                     {dailyResearchLimit} live audits
                   </strong>{" "}
@@ -419,7 +264,7 @@ export function LoginStage({
                   <strong className="liq-mono" style={{ color: "var(--ink)" }}>
                     {dailyAskLimit} toolkit/analyst queries
                   </strong>{" "}
-                  per 24h. Wallet sign-in uses read-only EIP-191 signatures (zero gas).
+                  per 24 hours.
                 </div>
               </div>
             </div>
